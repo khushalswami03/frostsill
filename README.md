@@ -1,0 +1,66 @@
+# Frostsill
+
+Interactive winter weather for the Windows 11 desktop. Snow settles on your windows and taskbar, toys live on your screen, and the whole thing can be paused from the tray.
+
+Frostsill is based on [Snowy](https://github.com/soloiaros/snowy-mac) by soloiaros. See [CREDITS.md](CREDITS.md) for what comes from the original and what is new.
+
+> This is an early preview. There is no download yet, so you need to build it yourself.
+
+## What it does
+
+- **Weather:** snow, rain, storms, leaves, petals and more, at three strengths, with wind
+- **Snow that settles:** drifts build up on window tops and the taskbar, and you can brush them off
+- **Toys:** place them on the desktop, throw them, resize them or drag them to another display
+- **Wallpapers:** ten generated winter scenes and two photos, or your own pictures
+- **Scenes:** pixel-art decorations and strings of lights that you arrange yourself
+- **Moods:** save your favorite weather, wind and sound settings together
+
+Click the snowflake near the clock to open the controls. If you can't see it, look under the up arrow in the system tray.
+
+## Build and run
+
+You need Windows 11 and the .NET SDK version in [windows/global.json](windows/global.json).
+
+```powershell
+cd windows
+dotnet run --configuration Release --project Frostsill.Windows
+```
+
+To make a folder you can copy to another PC:
+
+```powershell
+cd windows
+dotnet publish Frostsill.Windows -c Release -r win-x64 --self-contained true -o ../build/frostsill-x64
+Copy-Item ../LICENSE ../build/frostsill-x64/LICENSE.txt
+```
+
+Use `win-arm64` for Windows on Arm. Include `LICENSE.txt` whenever you share a build.
+
+## Test
+
+```powershell
+cd windows
+dotnet run --configuration Release --project Frostsill.Core.Tests
+dotnet run --configuration Release --project Frostsill.Windows.Tests
+```
+
+Add `-- --live` to the second test command to include checks that draw on your desktop.
+
+## Installers
+
+The scripts in `windows/installer` need PowerShell 7 in an administrator window.
+
+- `package-setup.ps1` builds a setup file for each processor type. It needs NSIS 3.13.
+- `package.ps1` builds an MSIX package. It needs the Windows SDK. Without a signing certificate, the result is only useful for checking the package layout.
+
+Setup files are not signed, so Windows may warn people who download them.
+
+## Updates and privacy
+
+This version never checks for updates. To turn that on, add your own addresses at the top of `windows/Frostsill.Windows/Shell/PackageUpdater.cs`.
+
+Settings, toys, scenes and logs stay on your PC in `%LOCALAPPDATA%\Frostsill`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
