@@ -119,7 +119,7 @@ internal static class CoreFixChecks
             {
                 var cursor = new Vector2(120 + step * 5f, ledge.Top - 2f);
                 engine.Step(1f / 60f, 800, 600, Vector2.Zero, [ledge], cursor,
-                    isDraggingSnow: true, nonSnow, WeatherPreset.Cozy, reducedMotion: false,
+                    isDraggingSnow: true, nonSnow, WeatherPreset.Steady, reducedMotion: false,
                     pointerShakeEnabled: false, simulation: snow);
                 Require(!engine.Snowball.Active, $"Snowball must never activate during {nonSnow}.");
             }
@@ -135,12 +135,12 @@ internal static class CoreFixChecks
         {
             var cursor = new Vector2(120 + step * 5f, 180f);
             emptyEngine.Step(1f / 60f, 800, 600, Vector2.Zero, [ledge], cursor,
-                isDraggingSnow: true, WeatherEffect.Snow, WeatherPreset.Cozy, reducedMotion: true,
+                isDraggingSnow: true, WeatherEffect.Snow, WeatherPreset.Steady, reducedMotion: true,
                 pointerShakeEnabled: false, simulation: emptySim);
             Require(!emptyEngine.Snowball.Active, "Snowball must not activate in empty air with no snow.");
         }
         emptyEngine.Step(1f / 60f, 800, 600, Vector2.Zero, [ledge], null,
-            isDraggingSnow: false, WeatherEffect.Snow, WeatherPreset.Cozy, reducedMotion: true,
+            isDraggingSnow: false, WeatherEffect.Snow, WeatherPreset.Steady, reducedMotion: true,
             pointerShakeEnabled: false, simulation: emptySim);
         Require(emptyEngine.ConsumeCompletedSnowman() is null, "Empty air drag must never spawn a snowman.");
 
@@ -150,7 +150,7 @@ internal static class CoreFixChecks
         {
             var cursor = new Vector2(120 + step * 5f, ledge.Top - 2f);
             validEngine.Step(1f / 60f, 800, 600, Vector2.Zero, [ledge], cursor,
-                isDraggingSnow: true, WeatherEffect.Snow, WeatherPreset.Cozy, reducedMotion: true,
+                isDraggingSnow: true, WeatherEffect.Snow, WeatherPreset.Steady, reducedMotion: true,
                 pointerShakeEnabled: false, simulation: snow);
         }
         Require(validEngine.Snowball.Active && validEngine.Snowball.Radius > 6f,
@@ -165,7 +165,7 @@ internal static class CoreFixChecks
         var storm = new WeatherEngine();
         // Advance until timer is low (without triggering a strike yet).
         for (var i = 0; i < 60; i++)
-            storm.Step(0.05f, 800, 600, Vector2.Zero, [], null, false, WeatherEffect.Storm, WeatherPreset.Cozy, false);
+            storm.Step(0.05f, 800, 600, Vector2.Zero, [], null, false, WeatherEffect.Storm, WeatherPreset.Steady, false);
         var beforeClear = (float)timerField.GetValue(storm)!;
         Require(beforeClear < 4.0f, $"Expected lightning timer to count down below 4.0s, got {beforeClear:F2}s.");
 
@@ -179,7 +179,7 @@ internal static class CoreFixChecks
         swapEngine.TriggerSnowGlobe(800, 600);
         for (var i = 0; i < 40; i++)
         {
-            swapEngine.Step(0.05f, 800, 600, Vector2.Zero, [], null, false, WeatherEffect.Snow, WeatherPreset.Blizzard, false);
+            swapEngine.Step(0.05f, 800, 600, Vector2.Zero, [], null, false, WeatherEffect.Snow, WeatherPreset.Heavy, false);
         }
         // After 2.0s all 64 globe particles (lifetime 2.2..4.0s) are still alive while early motes/offscreen particles were swap-removed.
         var globeCount = swapEngine.Particles.Count(p => p.Kind == AmbientParticleKind.Globe);
@@ -187,7 +187,7 @@ internal static class CoreFixChecks
 
         // Advance another 3.0s until all Globe particles expire cleanly.
         for (var i = 0; i < 60; i++)
-            swapEngine.Step(0.05f, 800, 600, Vector2.Zero, [], null, false, WeatherEffect.Snow, WeatherPreset.Cozy, true);
+            swapEngine.Step(0.05f, 800, 600, Vector2.Zero, [], null, false, WeatherEffect.Snow, WeatherPreset.Steady, true);
         Require(swapEngine.Particles.Count == 0, $"Expected all particles retired after expiry, remaining {swapEngine.Particles.Count}.");
     }
 

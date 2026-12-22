@@ -97,7 +97,7 @@ internal static class SettingsPlanChecks
         WithTempDir(dir =>
         {
             var path = Path.Combine(dir, "settings.json");
-            const string original = "{\"Effect\":\"Rain\",\"Preset\":\"Blizzard\",\"SoundVolume\":0.8}";
+            const string original = "{\"Effect\":\"Rain\",\"Preset\":\"Heavy\",\"SoundVolume\":0.8}";
             File.WriteAllText(path, original, Encoding.UTF8);
 
             WeatherSettings loaded;
@@ -315,7 +315,7 @@ internal static class SettingsPlanChecks
         Assert(!settings.SaveMood(new WeatherMood { Name = "Mood 21" }), "21st mood must be rejected at cap.");
 
         // Allow replacing existing mood (case-insensitive) at cap
-        Assert(settings.SaveMood(new WeatherMood { Name = "mood 1", Effect = "Petals", Preset = "Light", WeatherOpacity = 0.8 }),
+        Assert(settings.SaveMood(new WeatherMood { Name = "mood 1", Effect = "Petals", Preset = "Gentle", WeatherOpacity = 0.8 }),
             "Replacing an existing mood must succeed even at MaxMoods.");
         Assert(settings.Moods.First(m => string.Equals(m.Name, "Mood 1", StringComparison.OrdinalIgnoreCase)).Effect == "Petals",
             "Replaced mood should store updated Effect.");
@@ -331,14 +331,14 @@ internal static class SettingsPlanChecks
         {
             Name = "Test",
             Effect = "Storm",
-            Preset = "Blizzard",
+            Preset = "Heavy",
             WindX = 0.5f,
             WindY = 0f,
             WeatherOpacity = 0.9,
             SoundEnabled = true,
             SoundVolume = 0.75
         });
-        Assert(settings.Effect == "Storm" && settings.Preset == "Blizzard" && settings.Snowfall == Snowfall.Flurry,
+        Assert(settings.Effect == "Storm" && settings.Preset == "Heavy" && settings.Snowfall == Snowfall.Flurry,
             "ApplyMood must update Effect, Preset, and Snowfall.");
         Assert(Math.Abs(settings.WindX - 0.5f) < 1e-4f && Math.Abs(settings.WeatherOpacity - 0.9) < 1e-6,
             "ApplyMood must update Wind and WeatherOpacity.");

@@ -272,7 +272,7 @@ internal static class ToyDesktopPlanChecks
             Wind: Vector2.Zero,
             Tool: SnowTool.Glove,
             Effect: WeatherEffect.Snow,
-            Preset: WeatherPreset.Cozy,
+            Preset: WeatherPreset.Steady,
             SavePowerOnBattery: true,
             FrameRateLimit: 120);
 

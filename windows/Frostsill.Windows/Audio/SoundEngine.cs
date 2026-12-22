@@ -30,7 +30,7 @@ public enum SoundEffect
 }
 
 /// <summary>
-/// Clean-room 16-bit mono 44.1 kHz PCM synthesizer and lightweight winmm.dll software mixer.
+/// 16-bit mono 44.1 kHz PCM synthesizer and lightweight winmm.dll software mixer.
 /// Fails silently if audio hardware is unavailable or muted, and never hangs on Dispose().
 /// </summary>
 public sealed class SoundEngine : IDisposable

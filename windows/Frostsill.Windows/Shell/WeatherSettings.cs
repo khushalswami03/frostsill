@@ -13,7 +13,7 @@ internal sealed class WeatherMood
 {
     public string Name { get; set; } = "";
     public string Effect { get; set; } = "Snow";
-    public string Preset { get; set; } = "Cozy";
+    public string Preset { get; set; } = "Steady";
     public float WindX { get; set; }
     public float WindY { get; set; }
     public double WeatherOpacity { get; set; } = 0.55;
@@ -38,7 +38,7 @@ internal sealed class WeatherSettings
         {
             Name = "Quiet snow",
             Effect = "Snow",
-            Preset = "Light",
+            Preset = "Gentle",
             WindX = 0.08f,
             WindY = 0f,
             WeatherOpacity = 0.45,
@@ -49,7 +49,7 @@ internal sealed class WeatherSettings
         {
             Name = "Rainy focus",
             Effect = "Rain",
-            Preset = "Cozy",
+            Preset = "Steady",
             WindX = -0.18f,
             WindY = 0f,
             WeatherOpacity = 0.55,
@@ -60,7 +60,7 @@ internal sealed class WeatherSettings
         {
             Name = "Summer fireflies",
             Effect = "Fireflies",
-            Preset = "Cozy",
+            Preset = "Steady",
             WindX = 0.05f,
             WindY = -0.04f,
             WeatherOpacity = 0.65,
@@ -71,7 +71,7 @@ internal sealed class WeatherSettings
         {
             Name = "Blizzard",
             Effect = "Snow",
-            Preset = "Blizzard",
+            Preset = "Heavy",
             WindX = 0.78f,
             WindY = 0.12f,
             WeatherOpacity = 0.75,
@@ -90,7 +90,7 @@ internal sealed class WeatherSettings
 
     public static readonly string[] ValidPresets =
     [
-        "Light", "Cozy", "Blizzard"
+        "Gentle", "Steady", "Heavy"
     ];
 
     public static readonly string[] ValidGiantFurs =
@@ -108,7 +108,7 @@ internal sealed class WeatherSettings
 
     // Expanded weather, display, audio & toy settings.
     public string Effect { get; set; } = "Snow";
-    public string Preset { get; set; } = "Cozy";
+    public string Preset { get; set; } = "Steady";
     public bool OverApps { get; set; } = true;
     public bool PlayOverApps { get; set; }
     public double WeatherOpacity { get; set; } = 0.55;
@@ -152,9 +152,7 @@ internal sealed class WeatherSettings
     [JsonIgnore] public Vector2 Wind => new(WindX, WindY);
     [JsonIgnore] public DesktopOptions Desktop => new(Enabled, Snowfall, Wind, Tool);
 
-    internal static string IntensityLabel(string effect, WeatherPreset preset) =>
-        effect == nameof(WeatherEffect.Snow) ? preset.ToString() :
-        preset switch { WeatherPreset.Light => "Light", WeatherPreset.Cozy => "Steady", _ => "Heavy" };
+    internal static string IntensityLabel(WeatherPreset preset) => preset.ToString();
 
     public void SetWind(Vector2 wind)
     {
@@ -178,7 +176,7 @@ internal sealed class WeatherSettings
         WindY = wind.Y;
 
         Effect = NormalizeChoice(Effect, ValidEffects, "Snow");
-        Preset = NormalizeChoice(Preset, ValidPresets, "Cozy");
+        Preset = NormalizeChoice(Preset, ValidPresets, "Steady");
         GiantFur = NormalizeChoice(GiantFur, ValidGiantFurs, "White");
         SoundVolume = double.IsFinite(SoundVolume) ? Math.Clamp(SoundVolume, 0.0, 1.0) : 0.45;
 
@@ -234,7 +232,7 @@ internal sealed class WeatherSettings
     {
         if (mood is null) return;
         Effect = NormalizeChoice(mood.Effect, ValidEffects, "Snow");
-        Preset = NormalizeChoice(mood.Preset, ValidPresets, "Cozy");
+        Preset = NormalizeChoice(mood.Preset, ValidPresets, "Steady");
         if (Enum.TryParse<WeatherPreset>(Preset, true, out var parsedPreset))
             Snowfall = WeatherEngine.ToSnowfall(parsedPreset);
         SetWind(new Vector2(mood.WindX, mood.WindY));
@@ -249,7 +247,7 @@ internal sealed class WeatherSettings
     {
         Name = NormalizeMoodName(name),
         Effect = NormalizeChoice(Effect, ValidEffects, "Snow"),
-        Preset = NormalizeChoice(Preset, ValidPresets, "Cozy"),
+        Preset = NormalizeChoice(Preset, ValidPresets, "Steady"),
         WindX = Wind.X,
         WindY = Wind.Y,
         WeatherOpacity = double.IsFinite(WeatherOpacity) ? Math.Clamp(WeatherOpacity, 0.15, 1.0) : 0.55,
@@ -315,7 +313,7 @@ internal sealed class WeatherSettings
         {
             Name = name,
             Effect = NormalizeChoice(mood.Effect, ValidEffects, "Snow"),
-            Preset = NormalizeChoice(mood.Preset, ValidPresets, "Cozy"),
+            Preset = NormalizeChoice(mood.Preset, ValidPresets, "Steady"),
             WindX = wind.X,
             WindY = wind.Y,
             WeatherOpacity = double.IsFinite(mood.WeatherOpacity) ? Math.Clamp(mood.WeatherOpacity, 0.15, 1.0) : 0.55,

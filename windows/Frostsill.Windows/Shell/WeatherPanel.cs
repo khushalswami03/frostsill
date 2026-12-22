@@ -442,14 +442,14 @@ internal sealed class WeatherPanel : StackPanel
         try
         {
             var effect = Enum.TryParse<WeatherEffect>(settings.Effect, out var e) && effects.ContainsKey(e) ? e : WeatherEffect.Snow;
-            var preset = Enum.TryParse<WeatherPreset>(settings.Preset, out var p) && presets.ContainsKey(p) ? p : WeatherPreset.Cozy;
+            var preset = Enum.TryParse<WeatherPreset>(settings.Preset, out var p) && presets.ContainsKey(p) ? p : WeatherPreset.Steady;
             effects[effect].IsChecked = true;
             presets[preset].IsChecked = true;
             if (tools.TryGetValue(settings.Tool, out var tool)) tool.IsChecked = true;
             foreach (var (key, item) in presets)
             {
                 item.IsEnabled = effect != WeatherEffect.Clear;
-                item.Content = WeatherSettings.IntensityLabel(effect.ToString(), key);
+                item.Content = WeatherSettings.IntensityLabel(key);
                 AutomationProperties.SetName(item, item.Content.ToString());
             }
             overApps.IsChecked = settings.OverApps;
@@ -495,7 +495,7 @@ internal sealed class WeatherPanel : StackPanel
     private void UpdateWindLive(Vector2 value)
     {
         var effect = Enum.TryParse<WeatherEffect>(settings.Effect, out var e) && effects.ContainsKey(e) ? e : WeatherEffect.Snow;
-        var preset = Enum.TryParse<WeatherPreset>(settings.Preset, out var p) && presets.ContainsKey(p) ? p : WeatherPreset.Cozy;
+        var preset = Enum.TryParse<WeatherPreset>(settings.Preset, out var p) && presets.ContainsKey(p) ? p : WeatherPreset.Steady;
         var description = value.Length() < 0.03f ? "Calm wind" : WindPad.DescribeWind(value, effect);
         status.Text = effect == WeatherEffect.Clear ? description : $"{presets[preset].Content}  ·  {description}";
         banner.SetWeather(effect, preset, value, settings.Enabled);
@@ -565,7 +565,7 @@ internal sealed class WeatherPanel : StackPanel
                 });
                 apply.Height = 30;
                 apply.Padding = new Thickness(11, 0, 11, 0);
-                apply.ToolTip = $"{mood.Name} — {mood.Effect}, {WeatherSettings.IntensityLabel(mood.Effect, Enum.TryParse<WeatherPreset>(mood.Preset, out var mp) ? mp : WeatherPreset.Cozy)}";
+                apply.ToolTip = $"{mood.Name} — {mood.Effect}, {WeatherSettings.IntensityLabel(Enum.TryParse<WeatherPreset>(mood.Preset, out var mp) ? mp : WeatherPreset.Steady)}";
                 AutomationProperties.SetName(apply, mood.Name);
                 moodButtons.Add((mood, apply));
 

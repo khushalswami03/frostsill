@@ -533,7 +533,7 @@ static void AllWeatherEffectsProduceFiniteState()
         var frames = effect == WeatherEffect.Meteors ? 220 : 120;
         for (var i = 0; i < frames; i++)
         {
-            engine.Step(0.05f, 800, 600, new Vector2(0.3f, 0.1f), bodies, null, false, effect, WeatherPreset.Cozy, false);
+            engine.Step(0.05f, 800, 600, new Vector2(0.3f, 0.1f), bodies, null, false, effect, WeatherPreset.Steady, false);
             foreach (var p in engine.Particles)
             {
                 Check(float.IsFinite(p.Position.X) && float.IsFinite(p.Position.Y) &&
@@ -574,22 +574,22 @@ static void ClearWeatherMeltsSettledAndLooseSnow()
     Check(snow.TotalSettledMass > 100 && snow.TotalLooseMass > 0, "Precondition: settled and loose snow must exist.");
     var engine = new WeatherEngine();
     for (var i = 0; i < 200; i++)
-        engine.Step(0.05f, 600, 500, Vector2.Zero, new[] { body }, null, false, WeatherEffect.Clear, WeatherPreset.Cozy, false, false, snow);
+        engine.Step(0.05f, 600, 500, Vector2.Zero, new[] { body }, null, false, WeatherEffect.Clear, WeatherPreset.Steady, false, false, snow);
     Check(snow.TotalSettledMass < 0.001f, $"Expected Clear to melt settled snow, remaining {snow.TotalSettledMass:F2}.");
     Check(snow.TotalLooseMass < 0.001f, $"Expected Clear to melt loose snow, remaining {snow.TotalLooseMass:F2}.");
 }
 
 static void WeatherPresetsScaleDensityAndSnowfall()
 {
-    Check(WeatherEngine.ToSnowfall(WeatherPreset.Light) == Snowfall.Light, "Light maps to Snowfall.Light.");
-    Check(WeatherEngine.ToSnowfall(WeatherPreset.Cozy) == Snowfall.Steady, "Cozy maps to Snowfall.Steady.");
-    Check(WeatherEngine.ToSnowfall(WeatherPreset.Blizzard) == Snowfall.Flurry, "Blizzard maps to Snowfall.Flurry.");
-    Check(WeatherEngine.DensityScale(WeatherPreset.Light) < WeatherEngine.DensityScale(WeatherPreset.Cozy) &&
-          WeatherEngine.DensityScale(WeatherPreset.Cozy) < WeatherEngine.DensityScale(WeatherPreset.Blizzard),
-        "Preset densities must strictly increase from Light to Cozy to Blizzard.");
+    Check(WeatherEngine.ToSnowfall(WeatherPreset.Gentle) == Snowfall.Light, "Gentle maps to Snowfall.Light.");
+    Check(WeatherEngine.ToSnowfall(WeatherPreset.Steady) == Snowfall.Steady, "Steady maps to Snowfall.Steady.");
+    Check(WeatherEngine.ToSnowfall(WeatherPreset.Heavy) == Snowfall.Flurry, "Heavy maps to Snowfall.Flurry.");
+    Check(WeatherEngine.DensityScale(WeatherPreset.Gentle) < WeatherEngine.DensityScale(WeatherPreset.Steady) &&
+          WeatherEngine.DensityScale(WeatherPreset.Steady) < WeatherEngine.DensityScale(WeatherPreset.Heavy),
+        "Preset densities must strictly increase from Gentle to Steady to Heavy.");
 
     var counts = new int[3];
-    var presets = new[] { WeatherPreset.Light, WeatherPreset.Cozy, WeatherPreset.Blizzard };
+    var presets = new[] { WeatherPreset.Gentle, WeatherPreset.Steady, WeatherPreset.Heavy };
     for (var i = 0; i < presets.Length; i++)
     {
         var engine = new WeatherEngine();
@@ -598,7 +598,7 @@ static void WeatherPresetsScaleDensityAndSnowfall()
         counts[i] = engine.Particles.Count;
     }
     Check(counts[0] < counts[1] && counts[1] < counts[2],
-        $"Expected particle counts Light < Cozy < Blizzard, got {counts[0]}/{counts[1]}/{counts[2]}.");
+        $"Expected particle counts Gentle < Steady < Heavy, got {counts[0]}/{counts[1]}/{counts[2]}.");
 }
 
 static void StormLightningAndThunderCue()
@@ -609,7 +609,7 @@ static void StormLightningAndThunderCue()
     var sawFlash = false;
     for (var i = 0; i < 220; i++)
     {
-        engine.Step(0.05f, 1000, 700, new Vector2(0.5f, 0.2f), Array.Empty<Body>(), null, false, WeatherEffect.Storm, WeatherPreset.Blizzard, false);
+        engine.Step(0.05f, 1000, 700, new Vector2(0.5f, 0.2f), Array.Empty<Body>(), null, false, WeatherEffect.Storm, WeatherPreset.Heavy, false);
         if (engine.LightningBolts.Count > 0)
         {
             sawBolt = true;
@@ -640,7 +640,7 @@ static void WindowShakeShedsSnowAndEmitsWhoosh()
     foreach (var dx in offsets)
     {
         var moved = body with { Position = new Vector2(body.Position.X + dx, body.Position.Y) };
-        engine.Step(0.05f, 800, 600, Vector2.Zero, new[] { moved }, null, false, WeatherEffect.Snow, WeatherPreset.Cozy, false, false, snow);
+        engine.Step(0.05f, 800, 600, Vector2.Zero, new[] { moved }, null, false, WeatherEffect.Snow, WeatherPreset.Steady, false, false, snow);
     }
     engine.DrainAudioCues(cues);
     var afterWindow = Profile(snow, 7).Heights.Sum() * Profile(snow, 7).Spacing;
@@ -657,7 +657,7 @@ static void PointerShakeAndExplicitSnowGlobeBurst()
     var cues = new List<WeatherAudioCue>();
     var xs = new[] { 300f, 360f, 290f, 360f, 290f };
     foreach (var x in xs)
-        engine.Step(0.05f, 800, 600, Vector2.Zero, Array.Empty<Body>(), new Vector2(x, 250), false, WeatherEffect.Snow, WeatherPreset.Cozy, false, pointerShakeEnabled: true);
+        engine.Step(0.05f, 800, 600, Vector2.Zero, Array.Empty<Body>(), new Vector2(x, 250), false, WeatherEffect.Snow, WeatherPreset.Steady, false, pointerShakeEnabled: true);
     engine.DrainAudioCues(cues);
     Check(engine.Particles.Count(p => p.Kind == AmbientParticleKind.Globe) >= 32,
         "Pointer shake must trigger a swirling snow-globe burst.");
@@ -684,7 +684,7 @@ static void SnowPloughTraversesLedgeAndCarvesSnow()
     engine.StartPlough(ledge.Top, ledge.Left, ledge.Right, direction: 1f);
     for (var i = 0; i < 200 && engine.Plough.Active; i++)
     {
-        engine.Step(0.05f, 800, 600, Vector2.Zero, new[] { ledge }, null, false, WeatherEffect.Snow, WeatherPreset.Cozy, false, false, snow);
+        engine.Step(0.05f, 800, 600, Vector2.Zero, new[] { ledge }, null, false, WeatherEffect.Snow, WeatherPreset.Steady, false, false, snow);
         if (engine.Particles.Any(p => p.Kind == AmbientParticleKind.Smoke)) sawSmoke = true;
         engine.DrainAudioCues(cues);
     }
@@ -753,7 +753,7 @@ static void DepositSnowFalseAndClearStayZero()
     for (var i = 0; i < 200; i++)
     {
         clearSim.Step(0.05f, Snowfall.Flurry, Vector2.Zero, null, SnowTool.Glove, reducedMotion: true, depositSnow: false);
-        weather.Step(0.05f, 600, 500, Vector2.Zero, bodies, null, false, WeatherEffect.Clear, WeatherPreset.Cozy, false, false, clearSim);
+        weather.Step(0.05f, 600, 500, Vector2.Zero, bodies, null, false, WeatherEffect.Clear, WeatherPreset.Steady, false, false, clearSim);
     }
     Check(clearSim.TotalSettledMass == 0f && clearSim.TotalLooseMass == 0f,
         $"Clear + depositSnow: false must melt to zero (settled={clearSim.TotalSettledMass}, loose={clearSim.TotalLooseMass}).");
@@ -761,7 +761,7 @@ static void DepositSnowFalseAndClearStayZero()
     for (var i = 0; i < 60; i++)
     {
         clearSim.Step(0.05f, Snowfall.Flurry, Vector2.Zero, null, SnowTool.Glove, reducedMotion: true, depositSnow: false);
-        weather.Step(0.05f, 600, 500, Vector2.Zero, bodies, null, false, WeatherEffect.Clear, WeatherPreset.Cozy, false, false, clearSim);
+        weather.Step(0.05f, 600, 500, Vector2.Zero, bodies, null, false, WeatherEffect.Clear, WeatherPreset.Steady, false, false, clearSim);
     }
     Check(clearSim.TotalSettledMass == 0f && clearSim.TotalLooseMass == 0f,
         $"Clear + depositSnow: false must stay at zero (settled={clearSim.TotalSettledMass}, loose={clearSim.TotalLooseMass}).");

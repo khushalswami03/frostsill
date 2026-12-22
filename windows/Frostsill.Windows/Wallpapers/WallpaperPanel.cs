@@ -157,7 +157,7 @@ internal sealed class WallpaperPanel : ScrollViewer
             var fileTiles = new Dictionary<Wallpaper, (WallpaperTile Tile, TextBlock Heading, WrapPanel Wrap)>();
             if (photos.Length > 0)
             {
-                var (heading, wrap, added) = AddSection("Winter photos",
+                var (heading, wrap, added) = AddSection("Winter pictures",
                     photos.Select(w => (w, (ImageSource?)null, (string?)null)).ToArray());
                 foreach (var tile in added)
                     fileTiles[tile.Wallpaper] = (tile, heading, wrap);

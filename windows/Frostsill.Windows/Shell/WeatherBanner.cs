@@ -10,8 +10,8 @@ namespace Frostsill.Windows.Shell;
 
 internal sealed class WeatherBanner : FrameworkElement
 {
-    private static readonly Lazy<ImageBrush> Blue = new(() => Artwork("blue-hour"));
-    private static readonly Lazy<ImageBrush> Gold = new(() => Artwork("alpenglow"));
+    private static readonly Lazy<ImageBrush> Blue = new(() => Artwork("frozen-river"));
+    private static readonly Lazy<ImageBrush> Gold = new(() => Artwork("sunrise-hills"));
     private static readonly Brush Shade = Interface.FreezeGradient(
         Color.FromArgb(210, 7, 21, 44), Color.FromArgb(12, 7, 21, 44), 0);
     private static readonly Brush Dim = Interface.FreezeBrush(Color.FromArgb(80, 10, 22, 38));

@@ -778,7 +778,7 @@ internal static partial class Program
         };
         settings.Normalize();
         Assert(settings.Effect == "Snow", "Invalid Effect must normalize to Snow.");
-        Assert(settings.Preset == "Cozy", "Invalid Preset must normalize to Cozy.");
+        Assert(settings.Preset == "Steady", "Invalid Preset must normalize to Steady.");
         Assert(settings.GiantFur == "White", "Invalid GiantFur must normalize to White.");
         AssertClose(settings.SoundVolume, 0.45, 1e-6, "NaN SoundVolume must normalize to 0.45.");
         AssertClose(settings.Wind.Length(), 1f, 1e-4, "Oversized wind must normalize to unit length.");

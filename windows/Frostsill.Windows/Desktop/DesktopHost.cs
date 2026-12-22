@@ -24,7 +24,7 @@ public readonly record struct DesktopOptions(
     Vector2 Wind,
     SnowTool Tool,
     WeatherEffect Effect = WeatherEffect.Snow,
-    WeatherPreset Preset = WeatherPreset.Cozy,
+    WeatherPreset Preset = WeatherPreset.Steady,
     bool BehindWindows = false,
     bool PilesInFront = true,
     bool FullscreenSnow = false,

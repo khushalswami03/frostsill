@@ -208,7 +208,7 @@ public partial class App : Application
             intensity.IsEnabled = settings.Effect != "Clear";
             for (var i = 0; i < levels.Length; i++)
             {
-                levels[i].Header = WeatherSettings.IntensityLabel(settings.Effect, presets[i]);
+                levels[i].Header = WeatherSettings.IntensityLabel(presets[i]);
                 levels[i].IsChecked = settings.Preset == presets[i].ToString();
             }
             RebuildMoodMenu(moods);
@@ -244,7 +244,7 @@ public partial class App : Application
         var effect = Enum.TryParse<WeatherEffect>(settings.Effect, true, out var parsedEffect)
             ? parsedEffect : WeatherEffect.Snow;
         var preset = Enum.TryParse<WeatherPreset>(settings.Preset, true, out var parsedPreset)
-            ? parsedPreset : WeatherPreset.Cozy;
+            ? parsedPreset : WeatherPreset.Steady;
         var fur = Enum.TryParse<GiantFurStyle>(settings.GiantFur, true, out var parsedFur)
             ? parsedFur : GiantFurStyle.White;
         return new DesktopOptions(

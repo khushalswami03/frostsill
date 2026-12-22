@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Frostsill.Core;
 
 public enum WeatherEffect { Snow, Rain, Storm, Leaves, Petals, Fireflies, Meteors, Mist, Cloud, Clear }
-public enum WeatherPreset { Light, Cozy, Blizzard }
+public enum WeatherPreset { Gentle, Steady, Heavy }
 public enum AmbientParticleKind { Flake, Clump, Globe, Drop, Splash, Leaf, Petal, Firefly, Meteor, Mist, Cloud, Mote, Spray, Smoke, Powder, Crumb }
 
 public readonly record struct AmbientParticle(
@@ -24,7 +24,7 @@ public readonly record struct RollingSnowball(bool Active, Vector2 Position, flo
 public enum WeatherAudioCue { None, Crunch, Thud, Brush, Whoosh, Sparkle, Thunder, Plop, Pop, Swoosh, MotorStart, MotorStop }
 
 /// <summary>
-/// Clean-room, pure-C# weather and interactive atmospheric effects engine layered alongside
+/// Pure-C# weather and interactive atmospheric effects engine layered alongside
 /// <see cref="SnowSimulation"/>. Zero WPF/Win32 dependencies so it runs identically on Windows and macOS.
 /// </summary>
 public sealed class WeatherEngine
@@ -79,15 +79,15 @@ public sealed class WeatherEngine
 
     public static Snowfall ToSnowfall(WeatherPreset preset) => preset switch
     {
-        WeatherPreset.Light => Snowfall.Light,
-        WeatherPreset.Blizzard => Snowfall.Flurry,
+        WeatherPreset.Gentle => Snowfall.Light,
+        WeatherPreset.Heavy => Snowfall.Flurry,
         _ => Snowfall.Steady
     };
 
     public static float DensityScale(WeatherPreset preset) => preset switch
     {
-        WeatherPreset.Light => 0.55f,
-        WeatherPreset.Blizzard => 1.75f,
+        WeatherPreset.Gentle => 0.55f,
+        WeatherPreset.Heavy => 1.75f,
         _ => 1.0f
     };
 
@@ -486,7 +486,7 @@ public sealed class WeatherEngine
             var storm = effect == WeatherEffect.Storm;
             var meanFlight = (height + 20f) / (storm ? 680f : 540f);
             var splashSeconds = (storm ? 3 : 2) * 0.30f;
-            var share = preset switch { WeatherPreset.Light => 0.45f, WeatherPreset.Cozy => 0.75f, _ => 1f };
+            var share = preset switch { WeatherPreset.Gentle => 0.45f, WeatherPreset.Steady => 0.75f, _ => 1f };
             rate = MathF.Min(rate, (MaxParticles - 16) * share / (meanFlight + splashSeconds));
         }
         _spawnAccumulator += rate * dt;

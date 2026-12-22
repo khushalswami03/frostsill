@@ -1999,7 +1999,7 @@ internal static class SceneVisuals
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri("pack://application:,,,/Frostsill;component/Assets/blue-hour.jpg", UriKind.Absolute);
+            bitmap.UriSource = new Uri("pack://application:,,,/Frostsill;component/Assets/frozen-river.jpg", UriKind.Absolute);
             bitmap.EndInit();
             bitmap.Freeze();
             var brush = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };

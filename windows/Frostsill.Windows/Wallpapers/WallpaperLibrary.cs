@@ -10,8 +10,8 @@ internal sealed record Wallpaper(string Title, string FileName, bool BuiltIn, bo
 {
     public static readonly Wallpaper[] Originals =
     [
-        new("Blue Hour", "blue-hour.jpg", true),
-        new("Alpenglow", "alpenglow.jpg", true)
+        new("Frozen River", "frozen-river.jpg", true),
+        new("Sunrise Hills", "sunrise-hills.jpg", true)
     ];
 
     internal string? ProceduralId => Procedural ? Path.GetFileNameWithoutExtension(FileName) : null;

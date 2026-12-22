@@ -79,7 +79,7 @@ internal static class LiveChecks
     private static IEnumerable<Check> Scenario(Application app, string toyPath)
     {
         var options = new DesktopOptions(true, Snowfall.Steady, new Vector2(0.1f, 0), SnowTool.Glove,
-            Effect: WeatherEffect.Clear, Preset: WeatherPreset.Blizzard, FullscreenSnow: true,
+            Effect: WeatherEffect.Clear, Preset: WeatherPreset.Heavy, FullscreenSnow: true,
             PointerShakeGlobe: false, FrameRateLimit: 30, OverApps: true, WeatherOpacity: 0.65);
         var toys = new ToyEngine(new ToyStore(toyPath));
         using var host = new DesktopHost(() => options, toys, sound: null);

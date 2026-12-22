@@ -11,7 +11,7 @@ Frostsill is based on [Snowy](https://github.com/soloiaros/snowy-mac) by soloiar
 - **Weather:** snow, rain, storms, leaves, petals and more, at three strengths, with wind
 - **Snow that settles:** drifts build up on window tops and the taskbar, and you can brush them off
 - **Toys:** place them on the desktop, throw them, resize them or drag them to another display
-- **Wallpapers:** ten generated winter scenes and two photos, or your own pictures
+- **Wallpapers:** ten scenes drawn by the app and two AI-generated pictures, or your own pictures
 - **Scenes:** pixel-art decorations and strings of lights that you arrange yourself
 - **Moods:** save your favorite weather, wind and sound settings together
 

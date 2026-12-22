@@ -7,7 +7,7 @@ namespace Frostsill.Windows.Wallpapers;
 public sealed record ProceduralWallpaperSpec(string Id, string Title, string Subtitle);
 
 /// <summary>
-/// Clean-room generator for 10 original procedural winter wallpapers rendered offscreen
+/// Generator for 10 original procedural winter wallpapers rendered offscreen
 /// with frozen WPF brushes, gradients, and vector geometry.
 /// </summary>
 public static class ProceduralWallpapers

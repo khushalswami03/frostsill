@@ -6,7 +6,7 @@ using Frostsill.Core;
 namespace Frostsill.Windows.Desktop;
 
 /// <summary>
-/// Clean-room, zero-churn WPF vector renderer for all 10 weather effects, lightning bolts,
+/// Zero-churn WPF vector renderer for all 10 weather effects, lightning bolts,
 /// the miniature snow plough, rolling snowballs, and snow-drift mottling/glitter glints.
 /// All brushes, gradients, pens, and base geometries are pre-created and frozen statically.
 /// </summary>
