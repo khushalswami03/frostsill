@@ -174,7 +174,7 @@ internal static class LookPlanChecks
                 var tiles = Descendants<Button>(panel)
                     .Where(b => AutomationProperties.GetName(b).StartsWith("Place ", StringComparison.Ordinal))
                     .ToArray();
-                Assert(tiles.Length == 12, $"Expected 12 toy tiles (compact={compact}), got {tiles.Length}.");
+                Assert(tiles.Length == 17, $"Expected 17 toy tiles (compact={compact}), got {tiles.Length}.");
                 foreach (var tile in tiles)
                 {
                     var label = Descendants<TextBlock>(tile).Single();

@@ -263,7 +263,7 @@ internal static partial class Program
         }
         var buttons = Descendants<Button>(panel).ToArray();
         var tiles = buttons.Where(b => AutomationProperties.GetName(b).StartsWith("Place ")).ToArray();
-        Assert(tiles.Length == 12, "Missing toy buttons");
+        Assert(tiles.Length == 17, "Missing toy buttons");
         Click(tiles[1]);
         Click(tiles[2]);
         Assert(toys.Count == 2 && toys.GetPlacedToys().All(t => t.ScreenId == "D1"), "Toy placed on the wrong screen");

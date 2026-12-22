@@ -8,7 +8,7 @@ namespace Frostsill.Windows.Toys;
 /// Thread-safe simulation, AI, hit-testing, drag handling, and persistence coordinator
 /// for all 12 interactive desktop toys.
 /// </summary>
-public sealed class ToyEngine
+public sealed partial class ToyEngine
 {
     private const float MaxDeltaSeconds = 0.25f;
     private const float MaxSubstepSeconds = 1f / 120f;
@@ -138,7 +138,8 @@ public sealed class ToyEngine
                 NormalizedX = x,
                 NormalizedY = y,
                 IsLit = true,
-                StyleVariant = 0,
+                // Each extra animal of a kind gets another coat.
+                StyleVariant = AnimalTraits.IsAnimal(kind) ? _placed.Count(p => p.Kind == kind) % 3 : 0,
                 Scale = 1f
             };
             placed.Normalize();
@@ -146,7 +147,14 @@ public sealed class ToyEngine
 
             var rt = CreateRuntime(placed, dipW, dipH, WalrusCoatStyle.Slate);
             SyncPlacementPosition(rt, dipW, dipH, GetBodiesForScreenLocked(screen.Id, dipW, dipH));
-            if (kind == ToyKind.Hedgehog)
+            if (AnimalTraits.IsAnimal(kind))
+            {
+                rt.AnimalState = AnimalState.Happy;
+                rt.AnimalTimer = 1.6f;
+                rt.VoiceTimer = 0.6f;
+                rt.Facing = x > 0.5 ? -1f : 1f;
+            }
+            else if (kind == ToyKind.Hedgehog)
             {
                 rt.HedgehogState = HedgehogState.Enter;
                 rt.HedgehogStateTimer = 1.4f;
@@ -174,6 +182,7 @@ public sealed class ToyEngine
                 ToyKind.CurlingStone => ToyAudioCue.Swoosh,
                 ToyKind.YarnBall => ToyAudioCue.Pop,
                 ToyKind.Walrus or ToyKind.Puffin => ToyAudioCue.Hoo,
+                _ when AnimalTraits.IsAnimal(kind) => AnimalTraits.Get(kind).Voice,
                 _ => ToyAudioCue.Plop
             });
             snapshot = ClonePlacedLocked();
@@ -429,7 +438,8 @@ public sealed class ToyEngine
         Vector2? cursor,
         float dt,
         bool reducedMotion,
-        WalrusCoatStyle walrusCoat)
+        WalrusCoatStyle walrusCoat,
+        Func<long?, float, float>? snowDepth = null)
     {
         if (!TryGetScreenDipSize(screen, out var dipW, out var dipH)) return;
         if (!float.IsFinite(dt) || dt <= 0f) return;
@@ -458,6 +468,7 @@ public sealed class ToyEngine
                 _prevCursors.Remove(screen.Id);
             }
 
+            _snowDepth = snowDepth;
             if (!_bodiesByScreen.TryGetValue(screen.Id, out var screenBodies))
             {
                 screenBodies = new List<Body>(32);
@@ -760,6 +771,14 @@ public sealed class ToyEngine
                     EnqueueCueLocked(ToyAudioCue.Swoosh);
                     break;
 
+                case ToyKind.Dog:
+                case ToyKind.Cat:
+                case ToyKind.Penguin:
+                case ToyKind.Duck:
+                case ToyKind.Sheep:
+                    PetAnimalLocked(rt, point);
+                    break;
+
                 case ToyKind.Walrus:
                 case ToyKind.Puffin:
                 {
@@ -935,7 +954,7 @@ public sealed class ToyEngine
                         for (var i = 0; i < bodies.Count; i++)
                         {
                             var b = bodies[i];
-                            if (!b.IsValid || b.Kind == BodyKind.Decoration) continue;
+                            if (!b.IsValid || b.Kind is BodyKind.Decoration or BodyKind.Cover) continue;
                             if (rt.X < b.Left - 8f || rt.X > b.Right + 8f) continue;
                             var surfY = b.SurfaceY(Math.Clamp(rt.X, b.Left, b.Right));
                             var d = MathF.Abs(rt.BaseY - surfY);
@@ -973,7 +992,8 @@ public sealed class ToyEngine
     }
 
     private static bool CanFlick(ToyKind kind) => kind is ToyKind.CurlingStone or ToyKind.YarnBall or
-        ToyKind.Hedgehog or ToyKind.PaperCrane or ToyKind.SnowOwl or ToyKind.Walrus or ToyKind.Puffin;
+        ToyKind.Hedgehog or ToyKind.PaperCrane or ToyKind.SnowOwl or ToyKind.Walrus or ToyKind.Puffin ||
+        AnimalTraits.IsAnimal(kind);
 
     private void StartFlight(RuntimeToy rt, PlacedToy placed, Vector2 velocity)
     {
@@ -1006,7 +1026,8 @@ public sealed class ToyEngine
         }
         rt.Alertness = 1f;
         rt.FlapStrength = 1f;
-        EnqueueCueLocked(ToyAudioCue.Swoosh);
+        if (AnimalTraits.IsAnimal(rt.Kind) && velocity != Vector2.Zero) GreetAnimalLocked(rt, 1.2f);
+        else EnqueueCueLocked(ToyAudioCue.Swoosh);
     }
 
     private void StepFlight(RuntimeToy rt, float width, float height, IReadOnlyList<Body> bodies,
@@ -1029,6 +1050,12 @@ public sealed class ToyEngine
         if (floats) StepFlap(rt, dt, reducedMotion);
 
         rt.BaseY = ResolveGroundY(bodies, rt.X, height);
+        if (AnimalTraits.IsAnimal(rt.Kind))
+        {
+            rt.SnowLift = SnowUnder(rt);
+            rt.BaseY -= rt.SnowLift;
+            rt.VoiceTimer = MathF.Max(0f, rt.VoiceTimer - dt);
+        }
         var ceiling = MathF.Min(rt.ScaledHeight + 2f, rt.BaseY);
         rt.Y += (rt.VelocityY + 0.5f * gravity * dt) * dt;
         rt.VelocityY += gravity * dt;
@@ -1187,7 +1214,7 @@ public sealed class ToyEngine
                 for (var i = 0; i < bodies.Count; i++)
                 {
                     var b = bodies[i];
-                    if (b.Id == rt.AnchorBodyId.Value && b.IsValid && rt.X >= b.Left - 8f && rt.X <= b.Right + 8f)
+                    if (b.Id == rt.AnchorBodyId.Value && b.IsValid && b.Kind != BodyKind.Cover && rt.X >= b.Left - 8f && rt.X <= b.Right + 8f)
                     {
                         rt.BaseY = b.SurfaceY(Math.Clamp(rt.X, b.Left, b.Right));
                         found = true;
@@ -1238,6 +1265,14 @@ public sealed class ToyEngine
                 break;
             case ToyKind.PaperCrane:
                 StepPaperCrane(rt, cursor, dt, reducedMotion);
+                break;
+            case ToyKind.Dog:
+            case ToyKind.Cat:
+            case ToyKind.Penguin:
+            case ToyKind.Duck:
+            case ToyKind.Sheep:
+                StepAnimal(rt, dipW, bodies, cursor, cursorSpeed, dt, reducedMotion);
+                if (rt.InFlight) return;
                 break;
             case ToyKind.Walrus:
             case ToyKind.Puffin:
@@ -1636,6 +1671,24 @@ public sealed class ToyEngine
         rt.FlapStrength *= MathF.Exp(-1.1f * dt);
     }
 
+    private static void StepZzz(RuntimeToy rt, float dt)
+    {
+        var write = 0;
+        for (var i = 0; i < rt.ZzzCount; i++)
+        {
+            var z = rt.ZzzBubbles[i];
+            var age = z.Age + dt;
+            if (age >= z.Lifetime) continue;
+            rt.ZzzBubbles[write++] = new ZzzBubble(
+                z.X + MathF.Sin(age * 2.5f) * 8f * dt + 6f * dt,
+                z.Y - 20f * dt,
+                age,
+                z.Lifetime,
+                z.Size + 2.5f * dt);
+        }
+        rt.ZzzCount = write;
+    }
+
     private void StepPair(RuntimeToy rt, float dipW, float dt, bool reducedMotion, WalrusCoatStyle walrusCoat)
     {
         rt.WalrusCoat = walrusCoat;
@@ -1673,21 +1726,7 @@ public sealed class ToyEngine
             }
         }
 
-        // Update floating Zzz bubbles.
-        var write = 0;
-        for (var i = 0; i < rt.ZzzCount; i++)
-        {
-            var z = rt.ZzzBubbles[i];
-            var age = z.Age + dt;
-            if (age >= z.Lifetime) continue;
-            rt.ZzzBubbles[write++] = new ZzzBubble(
-                z.X + MathF.Sin(age * 2.5f) * 8f * dt + 6f * dt,
-                z.Y - 20f * dt,
-                age,
-                z.Lifetime,
-                z.Size + 2.5f * dt);
-        }
-        rt.ZzzCount = write;
+        StepZzz(rt, dt);
 
         switch (rt.PairState)
         {
@@ -2163,7 +2202,12 @@ public sealed class ToyEngine
         ToyKind.Puffin => 9,
         ToyKind.PaperCrane => 10,
         ToyKind.Hedgehog => 11,
-        _ => 12
+        ToyKind.Sheep => 12,
+        ToyKind.Penguin => 13,
+        ToyKind.Dog => 14,
+        ToyKind.Duck => 15,
+        ToyKind.Cat => 16,
+        _ => 17
     };
 
     private static bool TryGetScreenDipSize(DesktopScreen screen, out float dipW, out float dipH)

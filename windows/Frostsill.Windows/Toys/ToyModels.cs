@@ -16,7 +16,12 @@ public enum ToyKind
     SnowOwl,
     PaperCrane,
     Walrus,
-    Puffin
+    Puffin,
+    Dog,
+    Cat,
+    Penguin,
+    Duck,
+    Sheep
 }
 
 public enum WalrusCoatStyle
@@ -39,7 +44,12 @@ public enum ToyAudioCue
     Bells,
     Crunch,
     FireStart,
-    FireStop
+    FireStop,
+    Bark,
+    Meow,
+    Honk,
+    Quack,
+    Baa
 }
 
 public enum SealState
@@ -214,7 +224,12 @@ internal static class ToyCatalog
         new(ToyKind.SnowOwl, "Snow Owl", "Click to change its hat, neckwear and eyes", 72, 90),
         new(ToyKind.PaperCrane, "Paper Crane", "Click to flap, or flick for a slow glide", 94, 64),
         new(ToyKind.Walrus, "Walrus", "Waves, naps and tosses fish to a Puffin", 124, 86),
-        new(ToyKind.Puffin, "Puffin", "Plays catch with a nearby Walrus", 58, 74)
+        new(ToyKind.Puffin, "Puffin", "Plays catch with a nearby Walrus", 58, 74),
+        new(ToyKind.Dog, "Dog", "Runs to your pointer and fetches yarn. Click to hear it bark", 98, 70),
+        new(ToyKind.Cat, "Cat", "Naps, prowls and bats yarn. Click to hear it meow", 90, 68),
+        new(ToyKind.Penguin, "Penguin", "Waddles after your pointer. Click to hear it honk", 56, 72),
+        new(ToyKind.Duck, "Duck", "Follows along behind you. Click to hear it quack", 66, 56),
+        new(ToyKind.Sheep, "Sheep", "Grazes quietly and startles easily. Click to hear it baa", 88, 66)
     ];
 
     internal static ToyCatalogEntry Get(ToyKind kind)
@@ -336,6 +351,17 @@ public sealed class RuntimeToy
     public ZzzBubble[] ZzzBubbles { get; } = new ZzzBubble[MaxZzzBubbles];
     public int ZzzCount { get; internal set; }
 
+    // Animals
+    public AnimalState AnimalState { get; internal set; } = AnimalState.Stand;
+    internal float AnimalTimer { get; set; } = 1.5f;
+    internal float PlayCooldown { get; set; }
+    /// <summary>Time left with an open mouth.</summary>
+    public float VoiceTimer { get; internal set; }
+    /// <summary>Walking phase in radians, driven by distance so feet do not slide.</summary>
+    public float Stride { get; internal set; }
+    /// <summary>How far the snow under it holds it above the taskbar or window.</summary>
+    public float SnowLift { get; internal set; }
+
     // Sparkles (shared celebratory feedback)
     public SparkleBurst[] Sparkles { get; } = new SparkleBurst[MaxSparkles];
     public int SparkleCount { get; internal set; }
@@ -422,6 +448,13 @@ public sealed class RuntimeToy
         target.ZzzEmitTimer = ZzzEmitTimer;
         target.ZzzCount = ZzzCount;
         if (ZzzCount > 0) Array.Copy(ZzzBubbles, target.ZzzBubbles, ZzzCount);
+
+        target.AnimalState = AnimalState;
+        target.AnimalTimer = AnimalTimer;
+        target.PlayCooldown = PlayCooldown;
+        target.VoiceTimer = VoiceTimer;
+        target.Stride = Stride;
+        target.SnowLift = SnowLift;
 
         target.SparkleCount = SparkleCount;
         if (SparkleCount > 0) Array.Copy(Sparkles, target.Sparkles, SparkleCount);

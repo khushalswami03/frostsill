@@ -46,6 +46,9 @@ public sealed class SnowSimulation
     private bool _depositSnow;
     private bool _flakesOverWindows;
     private SnowTool _previousTool;
+    private float _groundDepthLimit;
+    private readonly List<(int Index, float Removed)> _brushCuts = new(64);
+    private readonly List<Body> _solidScratch = new(MaximumBodies);
 
     public SnowSimulation(int width, int height, bool depositSnow = true)
     {
@@ -65,6 +68,101 @@ public sealed class SnowSimulation
     public IReadOnlyList<SnowCell> LooseCells => _looseSnow.Cells;
     public float LooseCellPitch => _looseSnow.RenderPitch;
     public int ActiveLooseCellCount => _looseSnow.ActiveCount;
+
+    /// <summary>How deep snow may get above the taskbar or screen bottom. Zero keeps the thin default layer.</summary>
+    public float GroundDepthLimit
+    {
+        get => _groundDepthLimit;
+        set
+        {
+            var limit = float.IsFinite(value) ? Math.Clamp(value, 0, Height * 0.5f) : 0;
+            if (MathF.Abs(limit - _groundDepthLimit) < 0.01f) return;
+            _groundDepthLimit = limit;
+            foreach (var surface in _surfaces)
+                if (surface.IsGround) surface.SetDeepLimit(limit);
+            _exposureDirty = true;
+        }
+    }
+
+    /// <summary>Deep snow moved by the pointer in the last step, for drawing powder.</summary>
+    public float DisturbedMass { get; private set; }
+
+    /// <summary>The deepest snow on the taskbar or screen bottom right now.</summary>
+    public float GroundDepth
+    {
+        get
+        {
+            var deepest = 0f;
+            foreach (var surface in _surfaces)
+            {
+                if (!surface.IsGround) continue;
+                for (var i = 0; i < surface.Heights.Length; i++)
+                    if (surface.Exposed[i]) deepest = MathF.Max(deepest, surface.Heights[i]);
+            }
+            return deepest;
+        }
+    }
+
+    /// <summary>True once a good part of the ground snow has reached its limit, not just one heap.</summary>
+    public bool GroundNeedsClearing
+    {
+        get
+        {
+            if (_groundDepthLimit <= 0) return false;
+            int open = 0, full = 0;
+            foreach (var surface in _surfaces)
+            {
+                if (!surface.IsGround) continue;
+                for (var i = 0; i < surface.Heights.Length; i++)
+                {
+                    if (!surface.Exposed[i]) continue;
+                    open++;
+                    if (surface.Heights[i] >= _groundDepthLimit * 0.88f) full++;
+                }
+            }
+            return open > 0 && full >= open * 0.4f;
+        }
+    }
+
+    /// <summary>Snow depth at a spot on a window, or on the taskbar or screen bottom when no window is given.</summary>
+    public float DepthAt(long? bodyId, float x)
+    {
+        if (!float.IsFinite(x)) return 0;
+        var floor = 0f;
+        foreach (var surface in _surfaces)
+        {
+            if (bodyId is { } id ? surface.Body?.Id != id : !surface.IsGround) continue;
+            var local = x - (surface.Body?.Left ?? 0);
+            if (local < 0 || local > surface.Width) continue;
+            var depth = surface.HeightAt(local);
+            if (!surface.IsFloor) return depth;
+            floor = depth;
+        }
+        return floor;
+    }
+
+    /// <summary>Removes ground snow under a snow machine, leaving a thin layer behind it.</summary>
+    public float ClearGroundAt(float centerX, float width, float keepDepth)
+    {
+        if (!float.IsFinite(centerX) || !float.IsFinite(width) || width <= 0 || !float.IsFinite(keepDepth)) return 0;
+        keepDepth = MathF.Max(0, keepDepth);
+        var removed = 0f;
+        foreach (var surface in _surfaces)
+        {
+            if (!surface.IsGround) continue;
+            var left = surface.Body?.Left ?? 0;
+            for (var i = 0; i < surface.Heights.Length; i++)
+            {
+                if (!surface.Exposed[i] || MathF.Abs(left + i * surface.Spacing - centerX) > width * 0.5f) continue;
+                var keep = keepDepth * (0.6f + surface.Lobes[i] * 0.6f);
+                if (surface.Heights[i] <= keep) continue;
+                removed += (surface.Heights[i] - keep) * surface.Spacing;
+                surface.Heights[i] = keep;
+            }
+        }
+        if (removed > 0) UpdateProfileView();
+        return removed;
+    }
 
     /// <summary>Provide current visible physical supports. Stable IDs preserve their snow when they move.</summary>
     public void SetBodies(IReadOnlyList<Body> bodies)
@@ -109,18 +207,21 @@ public sealed class SnowSimulation
         for (var i = 0; i < next.Count; i++)
         {
             var body = next[i];
+            // Snow that was on a window simply goes when the window is maximized.
+            if (body.Kind == BodyKind.Cover) continue;
             var count = SampleCount(body.Size.X, supportCount);
             SurfaceState surface;
             if (oldSurfaceById.TryGetValue(body.Id, out var previous))
                 surface = ResizeSurface(previous, body, count);
             else
-                surface = new SurfaceState(body, count, IsFloor: false);
+                surface = new SurfaceState(body, count, IsFloor: false, deepLimit: _groundDepthLimit);
+            surface.Order = i;
             nextSurfaces.Add(surface);
             nextSurfaceById[body.Id] = surface;
         }
 
         var floorCount = SampleCount(Width, supportCount);
-        if (floor is null) floor = new SurfaceState(null, floorCount, IsFloor: true, floorWidth: Width, floorY: Height);
+        if (floor is null) floor = new SurfaceState(null, floorCount, IsFloor: true, floorWidth: Width, floorY: Height, deepLimit: _groundDepthLimit);
         else if (floor.Heights.Length != floorCount) floor = ResizeSurface(floor, null, floorCount, Width, Height);
         nextSurfaces.Add(floor);
 
@@ -128,7 +229,7 @@ public sealed class SnowSimulation
         _surfaces.AddRange(nextSurfaces);
         _bodies.Clear();
         _bodies.AddRange(next);
-        _looseSnow.SetBodies(_bodies);
+        UpdateLooseSolids();
         RebuildBodyBuckets();
         RebuildSurfaceBuckets();
         _exposureDirty = true;
@@ -138,12 +239,12 @@ public sealed class SnowSimulation
         for (var i = 0; i < next.Count; i++)
         {
             var body = next[i];
-            if (oldById.ContainsKey(body.Id)) continue;
+            if (oldById.ContainsKey(body.Id) || body.Kind == BodyKind.Cover) continue;
             _looseSnow.Erase(body);
             for (var s = 0; s < nextSurfaces.Count; s++)
             {
                 var surface = nextSurfaces[s];
-                if (surface.Body?.Id == body.Id) continue;
+                if (surface.Body?.Id == body.Id || GroundStaysInFront(surface, body)) continue;
                 RemoveCoveredSnow(surface, body);
             }
         }
@@ -154,6 +255,7 @@ public sealed class SnowSimulation
         {
             var changedBody = next[i];
             if (!oldById.TryGetValue(changedBody.Id, out var oldBody) || oldBody == changedBody) continue;
+            if (changedBody.Kind == BodyKind.Cover) continue;
             _looseSnow.Push(oldBody, changedBody);
             var movingSurface = nextSurfaceById[changedBody.Id];
             TransferOverlappedCap(movingSurface, changedBody, nextSurfaces);
@@ -197,6 +299,7 @@ public sealed class SnowSimulation
             // Re-seed across the new visible region instead of waiting for a full fall.
             _flakes.Clear();
             _flakeMotion.Clear();
+            _exposureDirty = true;
         }
         _looseSnow.BeginFrame();
         var nextWind = FiniteWind(wind);
@@ -206,6 +309,7 @@ public sealed class SnowSimulation
             _exposureDirty = true;
         }
         _elapsed += dt;
+        DisturbedMass = 0;
         RecomputeExposure();
 
         if (pointer is { } current && IsFinite(current))
@@ -430,6 +534,20 @@ public sealed class SnowSimulation
         return false;
     }
 
+    // With weather over apps, the ground snow is drawn in front of every window, so windows
+    // neither cover it nor push it. Only the taskbar itself hides the floor below it.
+    private bool GroundStaysInFront(SurfaceState surface, Body body) =>
+        _flakesOverWindows && surface.IsGround && body.Kind != BodyKind.Taskbar;
+
+    // Loose snow falls past a maximized window instead of resting on its hidden top edge.
+    private void UpdateLooseSolids()
+    {
+        _solidScratch.Clear();
+        foreach (var body in _bodies)
+            if (body.Kind != BodyKind.Cover) _solidScratch.Add(body);
+        _looseSnow.SetBodies(_solidScratch);
+    }
+
     private int SampleCount(float width, int supportCount)
     {
         var budget = Math.Max(5, MaximumProfiles / Math.Max(1, supportCount));
@@ -438,7 +556,7 @@ public sealed class SnowSimulation
 
     private void BuildFloor()
     {
-        var floor = new SurfaceState(null, SampleCount(Width, 1), IsFloor: true, floorWidth: Width, floorY: Height);
+        var floor = new SurfaceState(null, SampleCount(Width, 1), IsFloor: true, floorWidth: Width, floorY: Height, deepLimit: _groundDepthLimit);
         _surfaces.Add(floor);
         _profileView.Add(floor.ToProfile(Width, Height));
         RebuildSurfaceBuckets();
@@ -557,7 +675,7 @@ public sealed class SnowSimulation
             return previous;
         }
 
-        var resized = new SurfaceState(body, count, previous.IsFloor, nextWidth, nextFloorY)
+        var resized = new SurfaceState(body, count, previous.IsFloor, nextWidth, nextFloorY, _groundDepthLimit)
         {
             NeedsInitialDust = false
         };
@@ -769,6 +887,16 @@ public sealed class SnowSimulation
                 {
                     var body = _bodies[bodyIndex];
                     if (surface.Body?.Id == body.Id) continue;
+                    if (_flakesOverWindows)
+                    {
+                        // Flakes fall in front of every window here, so only something nearer to
+                        // the viewer that hides this very edge can keep snow off it.
+                        if (GroundStaysInFront(surface, body) || !surface.IsGround && bodyIndex > surface.Order) continue;
+                        if (VerticalSpan(body, x) is not { } cover || cover.Top >= baseY - 0.01f || cover.Bottom <= baseY - 20) continue;
+                        exposed = sky = false;
+                        surface.Heights[i] = 0;
+                        continue;
+                    }
                     if (VerticalSpan(body, x) is { } span && span.Top < baseY - 0.01f && span.Bottom > baseY - 20) exposed = false;
                     if (x >= body.Left && x <= body.Right && body.Top < baseY - 0.01f) sky = false;
                     if (strength <= 0 || body.Top >= baseY - 0.5f || body.Bottom < baseY - 28) continue;
@@ -799,8 +927,8 @@ public sealed class SnowSimulation
                 surface.Exposed[i] = exposed;
                 surface.Sky[i] = sky && exposed;
                 surface.Shadow[i] = suppression <= 0;
-                surface.SnowCapacity[i] = MathF.Min(surface.Capacity[i], surface.Capacity[i] * surface.Lobes[i] * (1 + capacityBoost) * suppression);
-                var taper = surface.Capacity[i] / (surface.IsFloor ? 28 : 18);
+                surface.SnowCapacity[i] = MathF.Min(surface.Capacity[i], surface.Capacity[i] * surface.Level[i] * (1 + capacityBoost) * suppression);
+                var taper = surface.IsDeep ? 1 : surface.Capacity[i] / (surface.IsFloor ? 28 : 18);
                 surface.Deposition[i] = (0.18f + surface.Lobes[i] * 0.17f) * taper * (1 + boost) * suppression;
                 // Seed a soft, wavy dusting immediately on sky-exposed edges so windows and the
                 // floor look wintry from the first frame while covered lower surfaces stay clear.
@@ -816,6 +944,54 @@ public sealed class SnowSimulation
         _exposureDirty = false;
     }
 
+    /// <summary>
+    /// A hand brushing deep snow cuts a shallow groove and heaps the snow up just ahead of it.
+    /// A pointer inside the bank is using the app behind it, so the snow stays still.
+    /// </summary>
+    private void BrushDeepSnow(SurfaceState surface, Vector2 start, Vector2 end, float radius, float strength)
+    {
+        var left = surface.Body?.Left ?? 0;
+        var pushed = 0f;
+        _brushCuts.Clear();
+        var from = MathF.Min(start.X, end.X) - radius;
+        var to = MathF.Max(start.X, end.X) + radius;
+        for (var i = 0; i < surface.Heights.Length; i++)
+        {
+            var local = i * surface.Spacing;
+            var x = left + local;
+            if (x <= from || x >= to || !surface.Exposed[i] || surface.Heights[i] <= Epsilon) continue;
+            var t = MathF.Abs(end.X - start.X) > Epsilon ? Math.Clamp((x - start.X) / (end.X - start.X), 0, 1) : 1;
+            var hand = Vector2.Lerp(start, end, t);
+            var horizontal = x - hand.X;
+            if (MathF.Abs(horizontal) >= radius) continue;
+            var top = surface.BaseY(local) - surface.Heights[i];
+            if (hand.Y - radius > top) continue;
+            var cut = hand.Y + MathF.Sqrt(radius * radius - horizontal * horizontal) - top;
+            var removed = MathF.Min(surface.Heights[i], MathF.Min(cut, 14f) * strength);
+            if (removed <= Epsilon) continue;
+            _brushCuts.Add((i, removed));
+            pushed += removed * surface.Spacing;
+        }
+        if (pushed <= Epsilon) return;
+        // A hand can only carry so much. A fast flick skims the surface instead of
+        // gathering a whole screen of snow into one spike.
+        const float handful = 150f;
+        var share = MathF.Min(1, handful / pushed);
+        foreach (var (index, removed) in _brushCuts) surface.Heights[index] -= removed * share;
+        pushed *= share;
+        DisturbedMass += pushed;
+        var sideways = end.X - start.X;
+        var ahead = MathF.Abs(sideways) >= MathF.Abs(end.Y - start.Y) * 0.35f ? MathF.Sign(sideways) : 0;
+        const int parts = 6;
+        for (var part = 0; part < parts; part++)
+        {
+            var side = ahead != 0 ? ahead : part % 2 == 0 ? 1 : -1;
+            var local = end.X - left + side * (radius + part * 5f);
+            // A little of it blows away as powder.
+            surface.Deposit(Math.Clamp(local, 0, surface.Width), pushed * 0.88f / parts, snowfall: false, side);
+        }
+    }
+
     private void Sweep(Vector2 start, Vector2 end, SnowTool tool)
     {
         var delta = end - start;
@@ -827,6 +1003,11 @@ public sealed class SnowSimulation
         var lengthSquared = delta.LengthSquared();
         foreach (var surface in _surfaces)
         {
+            if (surface.IsDeep && !hard)
+            {
+                BrushDeepSnow(surface, start, end, radius, strength);
+                continue;
+            }
             var left = surface.Body?.Left ?? 0;
             for (var i = 0; i < surface.Heights.Length; i++)
             {
@@ -841,7 +1022,7 @@ public sealed class SnowSimulation
                 if (MathF.Abs(horizontal) >= radius) continue;
                 var verticalReach = MathF.Sqrt(radius * radius - horizontal * horizontal);
                 var overlap = MathF.Max(0, MathF.Min(baseY, closest.Y + verticalReach) - MathF.Max(baseY - height, closest.Y - verticalReach));
-                var removed = hard && overlap > 0 ? height : MathF.Min(height, overlap * strength);
+                var removed = hard && overlap > 0 && !surface.IsDeep ? height : MathF.Min(height, overlap * strength);
                 if (removed <= Epsilon) continue;
                 var direction = travel > 0.5f ? Vector2.Normalize(delta) : new Vector2(point.X < end.X ? -1 : 1, -0.15f);
                 var target = new Vector2(end.X + direction.X * (radius + 4), MathF.Min(point.Y, end.Y + direction.Y * (radius + 4)));
@@ -880,7 +1061,7 @@ public sealed class SnowSimulation
     {
         foreach (var receiver in surfaces)
         {
-            if (receiver == moved) continue;
+            if (receiver == moved || GroundStaysInFront(receiver, newBody)) continue;
             var receiverLeft = receiver.Body?.Left ?? 0;
             for (var i = 0; i < moved.Heights.Length; i++)
             {
@@ -908,7 +1089,7 @@ public sealed class SnowSimulation
         const float padding = 4f;
         foreach (var surface in surfaces)
         {
-            if (surface == moved) continue;
+            if (surface == moved || GroundStaysInFront(surface, newBody)) continue;
             var left = surface.Body?.Left ?? 0;
             for (var i = 0; i < surface.Heights.Length; i++)
             {
@@ -1031,17 +1212,19 @@ public sealed class SnowSimulation
 
     private sealed class SurfaceState
     {
-        public SurfaceState(Body? body, int count, bool IsFloor, float floorWidth = 1, float floorY = 0)
+        public SurfaceState(Body? body, int count, bool IsFloor, float floorWidth = 1, float floorY = 0, float deepLimit = 0)
         {
             Body = body;
             this.IsFloor = IsFloor;
             FloorY = floorY;
+            _deepLimit = deepLimit;
             var width = IsFloor ? floorWidth : body?.Size.X ?? 1;
             Heights = new float[count];
             Capacity = new float[count];
             SnowCapacity = new float[count];
             Deposition = new float[count];
             Lobes = new float[count];
+            Level = new float[count];
             Sky = new bool[count];
             Exposed = new bool[count];
             Shadow = new bool[count];
@@ -1054,9 +1237,14 @@ public sealed class SnowSimulation
         }
 
         private SnowProfile? _cachedProfile;
+        private float _deepLimit;
 
         public Body? Body { get; private set; }
         public bool IsFloor { get; }
+        public bool IsGround => IsFloor || Body?.Kind == BodyKind.Taskbar;
+        public bool IsDeep => IsGround && _deepLimit > 0;
+        /// <summary>Position in the window stack: a lower number is nearer to the viewer.</summary>
+        public int Order { get; set; } = int.MaxValue;
         public float FloorY { get; private set; }
         public float Width { get; private set; }
         public float Spacing { get; private set; }
@@ -1065,6 +1253,8 @@ public sealed class SnowSimulation
         public float[] SnowCapacity { get; }
         public float[] Deposition { get; }
         public float[] Lobes { get; }
+        /// <summary>How full each spot gets. Deep snow stays gently rolling instead of forming tall humps.</summary>
+        public float[] Level { get; }
         public bool[] Sky { get; }
         public bool[] Exposed { get; }
         public bool[] Shadow { get; }
@@ -1095,23 +1285,31 @@ public sealed class SnowSimulation
             RebuildProfileCoefficients(width);
         }
 
+        public void SetDeepLimit(float limit)
+        {
+            _deepLimit = limit;
+            RebuildProfileCoefficients(Width);
+            for (var i = 0; i < Heights.Length; i++) Heights[i] = MathF.Min(Heights[i], Capacity[i]);
+        }
+
         private void RebuildProfileCoefficients(float width)
         {
             var count = Heights.Length;
             Width = width;
             Spacing = width / (count - 1);
-            var limit = IsFloor ? 28f : Body?.Kind == BodyKind.Taskbar ? 13f : 18f;
+            var limit = IsDeep ? _deepLimit : IsFloor ? 28f : Body?.Kind == BodyKind.Taskbar ? 13f : 18f;
             var phase = Body is null ? 0 : (float)(((Body.Value.Id % 4096) + 4096) % 4096) * 0.17f;
             for (var i = 0; i < count; i++)
             {
                 var x = i * Spacing;
-                var taper = IsFloor ? 1 : Smooth(MathF.Min(1, MathF.Min(x, width - x) / 13));
+                var taper = IsFloor || IsDeep ? 1 : Smooth(MathF.Min(1, MathF.Min(x, width - x) / 13));
                 // Reduce IDs before float conversion. Synthetic taskbar/decoration IDs are
                 // intentionally large; converting them directly erased the x-dependent lobes.
                 var lobe = 0.68f + MathF.Sin(x * 0.027f + phase) * 0.18f + MathF.Sin(x * 0.071f + phase * 2) * 0.09f + MathF.Sin(x * 0.13f + phase) * 0.05f;
                 Lobes[i] = lobe;
+                Level[i] = IsDeep ? 0.9f + Math.Clamp((lobe - 0.36f) / 0.64f, 0, 1) * 0.1f : lobe;
                 Capacity[i] = limit * taper;
-                SnowCapacity[i] = Capacity[i] * lobe;
+                SnowCapacity[i] = Capacity[i] * Level[i];
                 Deposition[i] = (0.18f + lobe * 0.17f) * taper;
             }
         }
@@ -1165,14 +1363,23 @@ public sealed class SnowSimulation
             return amount - accepted;
         }
 
+        // Snow keeps its shape until a slope is too steep, then only the excess slides down.
+        // Levelling every slope, as a liquid does, made the piles look like water.
+        private const float SteepestSlope = 0.85f;
+        private bool _settleFromRight;
+
         public void Settle()
         {
-            for (var i = 0; i < Heights.Length - 1; i++)
+            _settleFromRight = !_settleFromRight;
+            var steepest = Spacing * SteepestSlope;
+            for (var step = 0; step < Heights.Length - 1; step++)
             {
+                var i = _settleFromRight ? Heights.Length - 2 - step : step;
                 if (!Exposed[i] || !Exposed[i + 1]) continue;
                 var from = Heights[i] > Heights[i + 1] ? i : i + 1;
                 var to = from == i ? i + 1 : i;
-                var transfer = MathF.Min(MathF.Abs(Heights[i] - Heights[i + 1]) * 0.12f,
+                var difference = MathF.Abs(Heights[i] - Heights[i + 1]);
+                var transfer = MathF.Min(MathF.Max(0, difference - steepest) * 0.35f + difference * 0.006f,
                     MathF.Min(Heights[from], MathF.Max(0, Capacity[to] - Heights[to])));
                 Heights[from] -= transfer;
                 Heights[to] += transfer;

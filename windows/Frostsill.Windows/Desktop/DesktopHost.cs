@@ -343,6 +343,36 @@ public sealed partial class DesktopHost : IDisposable
         RequestWake();
     }
 
+    /// <summary>Snow above the taskbar gets as deep as the snow machine is tall, or less on a very low screen.</summary>
+    internal static float GroundSnowLimit(DesktopScreen screen) =>
+        MathF.Min(WeatherEngine.GroundMachineHeight, screen.Height / Math.Max(0.5f, screen.Scale) / 6f);
+
+    private static void StartPlough(DisplayRuntime runtime, bool automatic)
+    {
+        var scale = Math.Max(0.5f, runtime.Screen.Scale);
+        var ledgeY = (float)(runtime.Screen.Height / scale);
+        var minX = 0f;
+        var maxX = (float)(runtime.Screen.Width / scale);
+        var taskbar = runtime.Bodies.FirstOrDefault(b => b.Kind == BodyKind.Taskbar);
+        if (taskbar.IsValid)
+        {
+            ledgeY = taskbar.Top;
+            minX = taskbar.Left;
+            maxX = taskbar.Right;
+        }
+        var direction = automatic && runtime.PloughFromRight ? -1f : 1f;
+        if (automatic) runtime.PloughFromRight = !runtime.PloughFromRight;
+        var depth = runtime.Simulation.GroundDepth;
+        // A thin layer can be pushed along. A deep bank has to be carried away.
+        if (automatic || depth > 28f)
+            runtime.Weather.StartGroundClearing(ledgeY, minX, maxX, runtime.Simulation.GroundDepthLimit, automatic ? 10f : 0f, direction);
+        else runtime.Weather.StartPlough(ledgeY, minX, maxX, direction);
+    }
+
+    /// <summary>Windows with no visible gap above them have nowhere for snow to rest.</summary>
+    internal static BodyKind WindowKind(bool isSearch, bool isMaximized, float localTop) =>
+        isSearch ? BodyKind.Search : isMaximized || localTop <= 4f ? BodyKind.Cover : BodyKind.Window;
+
     public void TriggerPlough()
     {
         if (!_dispatcher.CheckAccess())
@@ -352,19 +382,7 @@ public sealed partial class DesktopHost : IDisposable
         }
         foreach (var runtime in _displays.Values)
         {
-            var width = runtime.Screen.Width / Math.Max(0.5f, runtime.Screen.Scale);
-            var height = runtime.Screen.Height / Math.Max(0.5f, runtime.Screen.Scale);
-            var ledgeY = height;
-            var minX = 0f;
-            var maxX = width;
-            var taskbar = runtime.Bodies.FirstOrDefault(b => b.Kind == BodyKind.Taskbar);
-            if (taskbar.IsValid)
-            {
-                ledgeY = taskbar.Top;
-                minX = taskbar.Left;
-                maxX = taskbar.Right;
-            }
-            runtime.Weather.StartPlough(ledgeY, minX, maxX, direction: 1f);
+            StartPlough(runtime, automatic: false);
             runtime.View.InvalidateVisual();
         }
         FlushWeatherAudioCues();
@@ -930,8 +948,13 @@ public sealed partial class DesktopHost : IDisposable
                 CanRollSnowball(options.Effect, previousLoose, hasSettledNearPointer || runtime.Weather.Snowball.Active))
                 isDraggingSnow = true;
 
+            runtime.Simulation.GroundDepthLimit = options.TaskbarSnow
+                ? GroundSnowLimit(runtime.Screen) : 0f;
             runtime.Simulation.Step(dt, snowfall, wind, pointer, options.Tool,
                 reducedMotion: reduceMotion || !isSnow, depositSnow: isSnow, flakesOverWindows: options.OverApps);
+
+            if (isSnow && !reduceMotion && !runtime.Weather.Plough.Active && runtime.Simulation.GroundNeedsClearing)
+                StartPlough(runtime, automatic: true);
 
             var dipW = runtime.Screen.Width / Math.Max(0.5f, runtime.Screen.Scale);
             var dipH = runtime.Screen.Height / Math.Max(0.5f, runtime.Screen.Scale);
@@ -941,13 +964,13 @@ public sealed partial class DesktopHost : IDisposable
             if (runtime.Weather.ConsumeCompletedFigure() is { } figurePos)
                 _toys?.SpawnSnowOwlAt(runtime.Screen, figurePos);
 
-            _toys?.UpdateScreen(runtime.Screen, runtime.Bodies, pointer, dt, reduceMotion, options.WalrusCoat);
+            _toys?.UpdateScreen(runtime.Screen, runtime.Bodies, pointer, dt, reduceMotion, options.WalrusCoat, runtime.Simulation.DepthAt);
 
             if (usePlay) runtime.Play(this, pointer);
             else runtime.StopPlay();
             if (runtime.Weather.Plough.Active) anyPloughActive = true;
             UpdateSpray(runtime, dt, pointer, previousPointer, options.Tool, wind,
-                runtime.Simulation.TotalLooseMass - previousLoose, reduceMotion);
+                runtime.Simulation.TotalLooseMass - previousLoose + runtime.Simulation.DisturbedMass, reduceMotion);
             runtime.ElapsedSeconds = elapsed;
             runtime.SetFrame(dt, pointer, wind, options.Tool, reduceMotion);
             runtime.View.InvalidateVisual();
@@ -1091,6 +1114,11 @@ public sealed partial class DesktopHost : IDisposable
                 case ToyAudioCue.Tink: _sound.Play(SoundEffect.Tink); break;
                 case ToyAudioCue.Bells: _sound.Play(SoundEffect.Bells); break;
                 case ToyAudioCue.Crunch: _sound.Play(SoundEffect.Crunch); break;
+                case ToyAudioCue.Bark: _sound.Play(SoundEffect.Bark); break;
+                case ToyAudioCue.Meow: _sound.Play(SoundEffect.Meow); break;
+                case ToyAudioCue.Honk: _sound.Play(SoundEffect.Honk); break;
+                case ToyAudioCue.Quack: _sound.Play(SoundEffect.Quack); break;
+                case ToyAudioCue.Baa: _sound.Play(SoundEffect.Baa); break;
             }
         }
     }
@@ -1194,7 +1222,7 @@ public sealed partial class DesktopHost : IDisposable
                 if (!Intersects(window.Bounds, screen)) continue;
                 var bounds = LocalBounds(window.Bounds, screen);
                 var body = new Body(window.Id, bounds.Position, bounds.Size,
-                    window.IsSearch ? BodyKind.Search : BodyKind.Window,
+                    WindowKind(window.IsSearch, window.IsMaximized, bounds.Position.Y),
                     window.IsMaximized ? 0f : WindowCornerDip);
                 masks.Add(body);
                 var excluded = IsProcessExcluded(window.ProcessName, _currentOptions.SnowlessApps);
@@ -1307,13 +1335,6 @@ public sealed partial class DesktopHost : IDisposable
             _glitterClock = runtime.ElapsedSeconds;
             var dipW = screen.Width / Math.Max(0.5f, screen.Scale);
             var dipH = screen.Height / Math.Max(0.5f, screen.Scale);
-            if (!runtime.VisibleAreaEmpty)
-            {
-                try { DrawSnow(canvas, runtime, runtime.Simulation, runtime.Bodies); }
-                catch (Exception error) { ReportRenderError("DrawSnow", error); }
-                try { DrawSpray(canvas, runtime); }
-                catch (Exception error) { ReportRenderError("DrawSpray", error); }
-            }
             if (overApps)
             {
                 canvas.Pop();
@@ -1324,6 +1345,11 @@ public sealed partial class DesktopHost : IDisposable
             var weatherAreaEmpty = overApps ? runtime.OverAppAreaEmpty : runtime.VisibleAreaEmpty;
             if (!weatherAreaEmpty)
             {
+                // Settled snow is always solid. See-through snow looks grey over a dark app.
+                try { DrawSnow(canvas, runtime, runtime.Simulation, runtime.Bodies); }
+                catch (Exception error) { ReportRenderError("DrawSnow", error); }
+                try { DrawSpray(canvas, runtime); }
+                catch (Exception error) { ReportRenderError("DrawSpray", error); }
                 if (overApps)
                 {
                     canvas.PushOpacity(Math.Clamp(_currentOptions.WeatherOpacity, 0.15, 1.0));
@@ -1332,7 +1358,7 @@ public sealed partial class DesktopHost : IDisposable
                 try
                 {
                     DrawFlakes(canvas, runtime.Simulation);
-                    WeatherRenderer.RenderWeather(canvas, runtime.Weather, dipW, dipH, runtime.ElapsedSeconds, runtime.ReducedMotion);
+                    WeatherRenderer.RenderWeather(canvas, runtime.Weather, dipW, dipH, runtime.ElapsedSeconds, runtime.ReducedMotion, solids: false);
                 }
                 catch (Exception error)
                 {
@@ -1346,6 +1372,8 @@ public sealed partial class DesktopHost : IDisposable
                         opacityPushed = false;
                     }
                 }
+                try { WeatherRenderer.RenderSolids(canvas, runtime.Weather, runtime.ElapsedSeconds, runtime.ReducedMotion); }
+                catch (Exception error) { ReportRenderError("RenderSolids", error); }
                 try { if (_toys is not null) ToyRenderer.Render(canvas, screen, _toys, _toyScratch); }
                 catch (Exception error) { ReportRenderError("ToyRenderer", error); }
             }
@@ -1995,9 +2023,9 @@ public sealed partial class DesktopHost : IDisposable
             GradientStops =
             [
                 new GradientStop(Color.FromArgb(255, 255, 255, 255), 0.0),
-                new GradientStop(Color.FromArgb(249, 242, 248, 255), 0.36),
-                new GradientStop(Color.FromArgb(240, 204, 224, 243), 0.74),
-                new GradientStop(Color.FromArgb(224, 175, 201, 227), 1.0)
+                new GradientStop(Color.FromArgb(255, 252, 254, 255), 0.4),
+                new GradientStop(Color.FromArgb(255, 246, 250, 255), 0.8),
+                new GradientStop(Color.FromArgb(255, 234, 242, 251), 1.0)
             ]
         };
         brush.Freeze();
@@ -2013,8 +2041,8 @@ public sealed partial class DesktopHost : IDisposable
             GradientStops =
             [
                 new GradientStop(Color.FromArgb(255, 255, 255, 255), 0.0),
-                new GradientStop(Color.FromArgb(240, 232, 243, 252), 0.52),
-                new GradientStop(Color.FromArgb(228, 188, 210, 232), 1.0)
+                new GradientStop(Color.FromArgb(255, 251, 253, 255), 0.52),
+                new GradientStop(Color.FromArgb(255, 238, 245, 252), 1.0)
             ]
         };
         brush.Freeze();
@@ -2037,7 +2065,7 @@ public sealed partial class DesktopHost : IDisposable
 
     private static Pen CreateSnowFeatherPen()
     {
-        var brush = new SolidColorBrush(Color.FromArgb(0x5C, 0xFF, 0xFF, 0xFF));
+        var brush = new SolidColorBrush(Color.FromArgb(0x78, 0xB4, 0xC8, 0xDE));
         brush.Freeze();
         var pen = new Pen(brush, 2.6)
         {
@@ -2315,6 +2343,7 @@ public sealed partial class DesktopHost : IDisposable
         private IReadOnlyList<Body> _masks = Array.Empty<Body>();
         public IReadOnlyList<Body> Bodies { get; private set; } = Array.Empty<Body>();
         public long? BottomTaskbarBodyId { get; set; }
+        public bool PloughFromRight { get; set; }
         public bool Visible { get; set; }
         public bool BehindWindows { get; set; }
         public double ElapsedSeconds { get; set; }

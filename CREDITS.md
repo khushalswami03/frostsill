@@ -10,7 +10,7 @@ Frostsill is based on [Snowy](https://github.com/soloiaros/snowy-mac) by soloiar
 ## What Frostsill adds or changes
 
 - More kinds of weather, with synthesized sound
-- Twelve windowsill toys, drawn and animated for Frostsill, that you can throw, resize and move between displays
+- Twelve windowsill toys and five animals, drawn, animated and given sounds in code for Frostsill, that you can throw, resize and move between displays
 - Ten winter scenes drawn at each display's own size
 - Saved moods, per-display control and an optional pause shortcut
 - Its own app name, toy names, scene names and settings folder

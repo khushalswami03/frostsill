@@ -2,7 +2,11 @@ using System.Numerics;
 
 namespace Frostsill.Core;
 
-public enum BodyKind { Window, Taskbar, Search, Decoration }
+/// <summary>
+/// Cover is a window that reaches the top of the display (maximized, full screen or snapped).
+/// It hides what is behind it, but has no top edge where snow could rest.
+/// </summary>
+public enum BodyKind { Window, Taskbar, Search, Decoration, Cover }
 public enum Snowfall { Light, Steady, Flurry }
 public enum SnowTool { Glove, Shovel }
 

@@ -30,6 +30,23 @@ internal static partial class Program
         Run("DesktopHost targets 120 fps AC, 60 fps battery, and 15 fps reduced motion", TestTargetFrameIntervals);
         Run("DesktopHost frame pacer matches 120/60 fps cadence on 165 Hz and prevents wake bursts", TestFramePacerCadence);
         Run("DesktopHost treats taskbar as transient mask only when auto-hide is enabled", TestAutoHideTaskbarMaskPolicy);
+        Run("Settled snow is solid and white", () =>
+        {
+            foreach (var name in new[] { "SnowFill", "LooseSnowFill" })
+            {
+                var brush = (System.Windows.Media.LinearGradientBrush)typeof(DesktopHost).GetField(name,
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!;
+                Assert(brush.GradientStops.All(s => s.Color.A == 255 && Math.Min(s.Color.R, Math.Min(s.Color.G, s.Color.B)) >= 230),
+                    $"{name} must not look grey or see-through.");
+            }
+        });
+        Run("Maximized and top-snapped windows hold no snow, smaller windows do", () =>
+        {
+            Assert(DesktopHost.WindowKind(false, true, 0) == BodyKind.Cover, "A maximized window must not hold snow.");
+            Assert(DesktopHost.WindowKind(false, false, 0) == BodyKind.Cover, "A window at the top edge must not hold snow.");
+            Assert(DesktopHost.WindowKind(false, false, 120) == BodyKind.Window, "A smaller window must hold snow.");
+            Assert(DesktopHost.WindowKind(true, true, 0) == BodyKind.Search, "Search keeps its own kind.");
+        });
         Run("DecorationCatalog preserves collider bands across interior transparent columns", TestColliderBandsInteriorTransparency);
         Run("DecorationCatalog handles empty and invalid collider band inputs safely", TestColliderBandsInvalidInputs);
         Run("DecorationService.PropPhysics isolates cursors per display", TestPropPhysicsMultiMonitorCursorIsolation);
@@ -45,10 +62,10 @@ internal static partial class Program
         Run("DecorationCatalog creates balanced 5-prop + light presets with DIP-constant spacing", TestCatalogPresetsAndDipSpacing);
         Run("DecorationService.BuildWireGeometry emits frozen smooth quadratic Bezier curves", TestBuildWireGeometry);
         Run("DecorationService.RuntimeLine populates finite varied BulbSpecs and tracks ReducedMotion", TestRuntimeLineBulbSpecsAndReducedMotion);
-        Run("ToyEngine spawns, steps, interacts, and AI-updates all 12 toy kinds", TestToyEngineAllKindsAndInteractions);
+        Run("ToyEngine spawns, steps, interacts, and AI-updates all 17 toy kinds", TestToyEngineAllKindsAndInteractions);
         Run("ToyStore round-trips placed toys safely in a temp file", TestToyStoreRoundTrip);
-        Run("ToyRenderer freezes all static resources and draws icons for all 12 toys", TestToyRendererFrozenAndIcons);
-        Run("SoundEngine synthesizes all 15 SFX and 3 loops within safe bounded PCM", TestSoundEngineSynthesis);
+        Run("ToyRenderer freezes all static resources and draws icons for all 17 toys", TestToyRendererFrozenAndIcons);
+        Run("SoundEngine synthesizes all 20 SFX and 3 loops within safe bounded PCM", TestSoundEngineSynthesis);
         Run("ProceduralWallpapers renders all 10 scenes as non-blank frozen bitmaps", TestProceduralWallpapersRender);
         Run("DesktopWallpaper backs up and restores previous wallpaper via injected delegates", TestDesktopWallpaperBackupAndRestore);
         Run("WeatherSettings, LaunchAtLogin formatting, and DesktopHost exclusion/power helpers work", TestSettingsAndDesktopHelpers);
@@ -58,6 +75,7 @@ internal static partial class Program
 
         LocalChecks();
         ToyPlayChecks.Run();
+        AnimalChecks.Run();
         CorePerfFixChecks.Run();
         AudioShellFixChecks.Run();
         ScenePkgFixChecks.Run();
@@ -545,17 +563,17 @@ internal static partial class Program
             IReadOnlyList<Body> bodies = [taskbar];
             IReadOnlyList<DesktopScreen> screens = [screen];
 
-            Assert(ToyEngine.Catalog.Count == 12, $"Expected 12 toy catalog entries, got {ToyEngine.Catalog.Count}.");
+            Assert(ToyEngine.Catalog.Count == 17, $"Expected 17 toy catalog entries, got {ToyEngine.Catalog.Count}.");
             var ids = new Dictionary<ToyKind, Guid>();
             int idx = 0;
             foreach (var kind in Enum.GetValues<ToyKind>())
             {
-                double nx = 0.08 + (idx++ / 12.0) * 0.84;
+                double nx = 0.08 + (idx++ / 17.0) * 0.84;
                 var id = engine.Spawn(kind, screen, nx);
                 Assert(id != Guid.Empty, $"Spawning {kind} must return valid ID.");
                 ids[kind] = id;
             }
-            Assert(engine.Count == 12, $"Expected 12 active toys, got {engine.Count}.");
+            Assert(engine.Count == 17, $"Expected 17 active toys, got {engine.Count}.");
             Assert(engine.HasLitStove, "A lit stove must report HasLitStove == true.");
 
             var cues = new List<ToyAudioCue>();
@@ -593,6 +611,10 @@ internal static partial class Program
             Assert(sawSeal, "The seal must surface on its own.");
             Assert(sawFootprints, "A walking hedgehog must leave footprints.");
             Assert(MathF.Abs(balloonAfterX - balloonBeforeX) > 5f, $"The balloon must drift (moved {balloonAfterX - balloonBeforeX:F2}).");
+
+            // Anything that walks can stand in front of the other toys and take the click.
+            foreach (var kind in new[] { ToyKind.Dog, ToyKind.Cat, ToyKind.Penguin, ToyKind.Duck, ToyKind.Sheep, ToyKind.Hedgehog })
+                engine.Remove(ids[kind]);
 
             // Test hit-test, click interactions (chimes, aurora jar, snow owl styles), and drag.
             var chimesRt = snap.First(t => t.Kind == ToyKind.Chimes);
@@ -681,7 +703,7 @@ internal static partial class Program
         int nonTransparent = 0;
         for (int i = 3; i < pixels.Length; i += 4)
             if (pixels[i] > 0) nonTransparent++;
-        Assert(nonTransparent > 1000, $"DrawToyIcon must render visible artwork for all 12 toys (opaque px={nonTransparent}).");
+        Assert(nonTransparent > 1000, $"DrawToyIcon must render visible artwork for all 17 toys (opaque px={nonTransparent}).");
     }
 
     private static void TestSoundEngineSynthesis()

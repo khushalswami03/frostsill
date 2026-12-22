@@ -9,11 +9,11 @@ using Pen = System.Windows.Media.Pen;
 namespace Frostsill.Windows.Toys;
 
 /// <summary>
-/// Draws the 12 windowsill toys with WPF vectors.
+/// Draws the windowsill toys and animals with WPF vectors.
 /// Brushes, pens and shapes are created once and frozen, so drawing a frame creates only small transforms.
 /// Local coordinates put the bottom center of each toy at (0, 0), with negative Y going up.
 /// </summary>
-public static class ToyRenderer
+public static partial class ToyRenderer
 {
     private static int _frozenCount;
 
@@ -203,7 +203,7 @@ public static class ToyRenderer
         {
             var rt = toys[i];
             if (!IsValidToyTransform(rt)) continue;
-            if (rt.Kind == ToyKind.Hedgehog && rt.TinyPrintCount > 0) DrawTinyPrints(dc, rt);
+            if (rt.TinyPrintCount > 0) DrawTinyPrints(dc, rt);
             else if (rt.Kind == ToyKind.Stove && rt.SteamCount > 0) DrawSteam(dc, rt);
         }
 
@@ -288,6 +288,7 @@ public static class ToyRenderer
             case ToyKind.PaperCrane: DrawPaperCrane(dc, 0f, 0f, 1f); break;
             case ToyKind.Walrus: DrawWalrus(dc, coat, PairState.Wave, 0.8f, false); break;
             case ToyKind.Puffin: DrawPuffin(dc, PairState.Wave, 0.8f, false); break;
+            default: DrawAnimal(dc, kind, 0, AnimalState.Stand, 0f, 0f, false, false); break;
         }
         dc.Pop();
     }
@@ -296,7 +297,7 @@ public static class ToyRenderer
     {
         var sx = (double)rt.Scale * rt.SquashX;
         var sy = (double)rt.Scale * rt.SquashY;
-        var mirrored = rt.Facing < 0f && (rt.Kind is ToyKind.Hedgehog or ToyKind.PaperCrane or ToyKind.Walrus or ToyKind.Puffin);
+        var mirrored = rt.Facing < 0f && (rt.Kind is ToyKind.Hedgehog or ToyKind.PaperCrane or ToyKind.Walrus or ToyKind.Puffin || AnimalTraits.IsAnimal(rt.Kind));
 
         var matrix = Matrix.Identity;
         matrix.Scale(mirrored ? -sx : sx, sy);
@@ -327,6 +328,7 @@ public static class ToyRenderer
             case ToyKind.PaperCrane: DrawPaperCrane(dc, rt.FlapStrength, rt.FlapPhase, rt.Alertness); break;
             case ToyKind.Walrus: DrawWalrus(dc, rt.WalrusCoat, rt.PairState, rt.WavePhase, rt.IsBlinking); break;
             case ToyKind.Puffin: DrawPuffin(dc, rt.PairState, rt.WavePhase, rt.IsBlinking); break;
+            default: DrawAnimal(dc, rt.Kind, rt.StyleVariant, rt.AnimalState, rt.Stride, rt.AnimPhase, rt.IsBlinking, rt.VoiceTimer > 0f); break;
         }
         dc.Pop();
     }

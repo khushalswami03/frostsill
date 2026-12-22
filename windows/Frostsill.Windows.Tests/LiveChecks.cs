@@ -165,12 +165,12 @@ internal static class LiveChecks
         yield return new("Over-app toy remains visible at full opacity with play disabled",
             () => Rendered() && PlayLayer() is null && PeakAlpha(view, ToyBox()) > 190);
 
-        var overWindow = host.GetBodies(screen).Any(b => b.Kind == BodyKind.Window && b.Contains(original));
+        var overWindow = host.GetBodies(screen).Any(b => b.Kind is BodyKind.Window or BodyKind.Cover && b.Contains(original));
         options = options with { OverApps = false, BehindWindows = true };
         frames = 0;
         yield return new("Desktop mode lowers the weather window and keeps controls hidden",
             () => Rendered() && !overlay.Topmost && PlayLayer() is null);
-        if (overWindow && host.GetBodies(screen).Any(b => b.Kind == BodyKind.Window && b.Contains(original)))
+        if (overWindow && host.GetBodies(screen).Any(b => b.Kind is BodyKind.Window or BodyKind.Cover && b.Contains(original)))
             yield return new("Desktop mode clips the toy behind an open window",
                 () => PeakAlpha(view, Sample(original)) == 0);
 

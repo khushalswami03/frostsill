@@ -13,7 +13,7 @@ var cases = new (string Name, Action Run)[]
     ("wind and geometry refresh do not keep a closed window stream alive", WindowSnowLandsOnceWithWind),
     ("a stationary shovel does not pump snow into a column", StationaryShovelDoesNotPumpSnow),
     ("opening and closing windows in other weather does not create snow", SnowlessGeometryDoesNotSeedSnow),
-    ("over-app flakes cross maximized windows without depositing through them", FlakesCanPassOverApps),
+    ("over-app flakes cross windows and settle at the bottom of the screen", FlakesCanPassOverApps),
     ("moving windows push covered snow toward either leading side", MovingWindowPushesBothWays),
     ("loose snow rebounds from a window wall on its entry side", ParcelReboundsFromRightWall),
     ("the snow cap continues falling after a surface reaches its limit", SnowfallContinuesAtCapacity),
@@ -48,6 +48,7 @@ foreach (var test in cases)
 
 WeatherChecks.Run();
 CoreFixChecks.Run();
+GroundSnowChecks.Run();
 
 static void SnowfallStopsAtFirstSurface()
 {
@@ -257,8 +258,8 @@ static void FlakesCanPassOverApps()
     Step(true);
     Check(snow.Flakes[inside].Position.Y > start.Y, "Over-app flakes should fall through the window.");
     for (int i = 0; i < 500; i++) Step(true);
-    Check(Profile(snow, 1).Heights.Max() > 1 && Profile(snow, long.MinValue).Heights.All(h => h == 0),
-        "Over-app flakes must preserve support accumulation without leaking into hidden floors.");
+    Check(Profile(snow, 1).Heights.Max() > 1 && Profile(snow, long.MinValue).Heights.Min() > 1,
+        "Over-app snow must settle on the window and in front of it at the bottom of the screen.");
     Step(false);
     Check(snow.Flakes.All(f => !body.Contains(f.Position)), "Disabling over-app weather should immediately mask the window.");
     snow.Step(0.05f, Snowfall.Flurry, Vector2.Zero, null, SnowTool.Glove, true, true, true);

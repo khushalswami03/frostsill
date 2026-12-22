@@ -26,7 +26,12 @@ public enum SoundEffect
     Plop,
     Pop,
     Tink,
-    Bells
+    Bells,
+    Bark,
+    Meow,
+    Honk,
+    Quack,
+    Baa
 }
 
 /// <summary>
@@ -587,6 +592,11 @@ public sealed class SoundEngine : IDisposable
             SoundEffect.Thunder => SynthesizeThunder(sampleRate),
             SoundEffect.Chirp => SynthesizeChirp(sampleRate),
             SoundEffect.Hoo => SynthesizeHoo(sampleRate),
+            SoundEffect.Bark => SynthesizeBark(sampleRate),
+            SoundEffect.Meow => SynthesizeMeow(sampleRate),
+            SoundEffect.Honk => SynthesizeHonk(sampleRate),
+            SoundEffect.Quack => SynthesizeQuack(sampleRate),
+            SoundEffect.Baa => SynthesizeBaa(sampleRate),
             SoundEffect.Ding => SynthesizeDing(sampleRate),
             SoundEffect.Chime => SynthesizeChime(sampleRate),
             SoundEffect.Swoosh => SynthesizeSwoosh(sampleRate),
@@ -876,6 +886,97 @@ public sealed class SoundEngine : IDisposable
             buf[i] = sample;
         }
         return NormalizeAndQuantize(buf, 0.42);
+    }
+
+    /// <summary>
+    /// Adds one animal call to the buffer: a buzzing voice at <paramref name="pitch"/>, shaped by two
+    /// mouth resonances, plus some breath. Each function takes progress through the call from 0 to 1.
+    /// </summary>
+    private static void AddVoice(double[] buffer, int sr, double start, double seconds, Func<double, double> pitch,
+        Func<double, (double First, double Second)> mouth, Func<double, double> loudness, double breath, int seed)
+    {
+        const int harmonics = 18;
+        const int controlStep = 64;
+        int first = (int)(start * sr);
+        int count = Math.Min((int)(seconds * sr), buffer.Length - first);
+        var gains = new double[harmonics + 1];
+        var rng = new Random(seed);
+        double phase = 0, low = 0, frequency = 0, level = 0;
+        for (int i = 0; i < count; i++)
+        {
+            double u = (double)i / count;
+            if (i % controlStep == 0)
+            {
+                frequency = pitch(u);
+                var (a, b) = mouth(u);
+                for (int k = 1; k <= harmonics; k++)
+                {
+                    double f = frequency * k;
+                    double da = (f - a) / 260, db = (f - b) / 420;
+                    gains[k] = f > 7000 ? 0 : (0.10 + Math.Exp(-da * da) + 0.6 * Math.Exp(-db * db)) / Math.Pow(k, 0.55);
+                }
+            }
+            level += (loudness(u) - level) * 0.004;
+            phase += Math.Tau * frequency / sr;
+            double voice = 0;
+            for (int k = 1; k <= harmonics; k++)
+                if (gains[k] > 0.001) voice += gains[k] * Math.Sin(phase * k);
+            low += 0.25 * (rng.NextDouble() * 2 - 1 - low);
+            double edge = Math.Min(1, (count - i) / (0.012 * sr));
+            buffer[first + i] += (voice + low * breath) * level * edge;
+        }
+    }
+
+    private static short[] SynthesizeBark(int sr)
+    {
+        var buffer = new double[(int)(sr * 0.52)];
+        for (int woof = 0; woof < 2; woof++)
+            AddVoice(buffer, sr, woof * 0.26, 0.19 - woof * 0.02,
+                u => (woof == 0 ? 330 : 360) * (1 + 0.55 * Math.Sin(Math.PI * Math.Min(1, u * 1.7)) - 0.35 * u),
+                u => (620 + 380 * Math.Sin(Math.PI * u), 1350),
+                u => Math.Pow(1 - u, 1.3), 1.5, 41 + woof);
+        return NormalizeAndQuantize(buffer, 0.50);
+    }
+
+    private static short[] SynthesizeMeow(int sr)
+    {
+        var buffer = new double[(int)(sr * 0.72)];
+        AddVoice(buffer, sr, 0, 0.70,
+            u => 470 + 250 * Math.Sin(Math.PI * Math.Pow(u, 0.72)) - 60 * u + 7 * Math.Sin(Math.Tau * 4.5 * u),
+            // "mee" opens to "ow".
+            u => u < 0.45 ? (650 + 500 * u / 0.45, 2300) : (1150 - 600 * (u - 0.45) / 0.55, 2300 - 1200 * (u - 0.45) / 0.55),
+            u => Math.Min(1, u * 7) * Math.Pow(Math.Sin(Math.PI * Math.Min(1, 0.18 + u * 0.82)), 0.8), 0.12, 43);
+        return NormalizeAndQuantize(buffer, 0.42);
+    }
+
+    private static short[] SynthesizeHonk(int sr)
+    {
+        // Penguins bray: a rough, fluttering call that rises and then drops.
+        var buffer = new double[(int)(sr * 0.78)];
+        AddVoice(buffer, sr, 0, 0.28, u => 250 + 90 * u, _ => (720, 1500),
+            u => Math.Min(1, u * 6) * (0.55 + 0.45 * Math.Sin(Math.Tau * 8 * u)), 0.5, 44);
+        AddVoice(buffer, sr, 0.30, 0.46, u => 350 - 110 * u, u => (820 - 180 * u, 1650),
+            u => Math.Min(1, u * 9) * (1 - u * 0.8) * (0.6 + 0.4 * Math.Sin(Math.Tau * 14 * u)), 0.5, 45);
+        return NormalizeAndQuantize(buffer, 0.42);
+    }
+
+    private static short[] SynthesizeQuack(int sr)
+    {
+        var buffer = new double[(int)(sr * 0.62)];
+        for (int quack = 0; quack < 3; quack++)
+            AddVoice(buffer, sr, quack * 0.20, 0.15,
+                u => 285 - quack * 14 - 70 * u, u => (1150 - 250 * u, 2350),
+                u => Math.Min(1, u * 10) * Math.Pow(1 - u, 0.7) * (1 - quack * 0.18), 0.35, 46 + quack);
+        return NormalizeAndQuantize(buffer, 0.42);
+    }
+
+    private static short[] SynthesizeBaa(int sr)
+    {
+        var buffer = new double[(int)(sr * 0.84)];
+        AddVoice(buffer, sr, 0, 0.82,
+            u => 330 - 45 * u + 16 * Math.Sin(Math.Tau * 7 * u), u => (780 + 120 * Math.Sin(Math.PI * u), 1700),
+            u => Math.Min(1, u * 9) * Math.Pow(1 - u, 0.45) * (0.62 + 0.38 * Math.Sin(Math.Tau * 7 * u)), 0.25, 49);
+        return NormalizeAndQuantize(buffer, 0.42);
     }
 
     private static short[] SynthesizeHoo(int sr)

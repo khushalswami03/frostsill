@@ -56,6 +56,8 @@ public sealed class WeatherEngine
     private bool _lastReducedMotion;
     private bool _seedAmbient = true;
     private PloughState _plough;
+    private bool _ploughClearsGround;
+    private float _ploughKeepDepth;
     private float _ploughMinX;
     private float _ploughMaxX;
     private float _ploughSmokeTimer;
@@ -190,15 +192,29 @@ public sealed class WeatherEngine
         QueueCue(WeatherAudioCue.Thunder);
     }
 
-    public void StartPlough(float ledgeY, float minX, float maxX, float direction = 1f)
+    /// <summary>Height of the snow machine that clears deep snow. Snow is never allowed above it.</summary>
+    public const float GroundMachineHeight = PloughHeight * 2.2f;
+
+    /// <summary>Sends in a snow machine sized for a deep bank. It removes the snow instead of pushing it along.</summary>
+    public void StartGroundClearing(float ledgeY, float minX, float maxX, float depth, float keepDepth, float direction = 1f)
+    {
+        var scale = float.IsFinite(depth) ? Math.Clamp(depth, PloughHeight, GroundMachineHeight) / PloughHeight : 1f;
+        StartPlough(ledgeY, minX, maxX, direction, scale);
+        _ploughClearsGround = _plough.Active;
+        _ploughKeepDepth = keepDepth;
+    }
+
+    public void StartPlough(float ledgeY, float minX, float maxX, float direction = 1f, float scale = 1f)
     {
         if (!float.IsFinite(ledgeY) || !float.IsFinite(minX) || !float.IsFinite(maxX)) return;
         if (maxX < minX) (minX, maxX) = (maxX, minX);
         var dir = direction >= 0f ? 1f : -1f;
         _ploughMinX = minX;
         _ploughMaxX = maxX;
-        var startX = dir > 0 ? minX - PloughWidth * 0.6f : maxX + PloughWidth * 0.6f;
-        _plough = new PloughState(true, startX, ledgeY, dir, PloughSpeed, PloughWidth, PloughHeight);
+        scale = float.IsFinite(scale) ? Math.Clamp(scale, 0.5f, 3f) : 1f;
+        _ploughClearsGround = false;
+        var startX = dir > 0 ? minX - PloughWidth * scale * 0.6f : maxX + PloughWidth * scale * 0.6f;
+        _plough = new PloughState(true, startX, ledgeY, dir, PloughSpeed, PloughWidth * scale, PloughHeight * scale);
         _ploughSmokeTimer = 0f;
         _ploughCrunchTimer = 0f;
         QueueCue(WeatherAudioCue.MotorStart);
@@ -388,7 +404,9 @@ public sealed class WeatherEngine
         if (!_plough.Active) return;
         var nextX = _plough.X + _plough.Direction * _plough.Speed * dt;
         _plough = _plough with { X = nextX };
-        var carved = simulation?.CarveAt(nextX, _plough.Y, _plough.Width, _plough.Height, _plough.Direction) ?? 0f;
+        var carved = simulation is null ? 0f : _ploughClearsGround
+            ? simulation.ClearGroundAt(nextX, _plough.Width, _ploughKeepDepth)
+            : simulation.CarveAt(nextX, _plough.Y, _plough.Width, _plough.Height, _plough.Direction);
 
         _ploughSmokeTimer -= dt;
         if (_ploughSmokeTimer <= 0f)
@@ -800,7 +818,7 @@ public sealed class WeatherEngine
         {
             var body = bodies[i];
             if (start.Y > body.Top || end.Y < body.Top || !body.IsValid) continue;
-            if (rainOverWindows && body.Kind is BodyKind.Window or BodyKind.Search) continue;
+            if (rainOverWindows && body.Kind is BodyKind.Window or BodyKind.Search or BodyKind.Cover) continue;
             var t = (body.Top - start.Y) / MathF.Max(0.001f, end.Y - start.Y);
             if (t < 0f || t >= bestT) continue;
             var x = start.X + (end.X - start.X) * t;

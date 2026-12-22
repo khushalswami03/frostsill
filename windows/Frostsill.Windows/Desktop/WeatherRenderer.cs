@@ -28,7 +28,7 @@ internal static class WeatherRenderer
     private static readonly Brush[] GlobeHaloBrushes = CreateRadialTiers(8, 62.0 / 255.0, Color.FromRgb(190, 226, 255), Color.FromRgb(170, 210, 255));
     private static readonly Brush SplashBrush = Freeze(new SolidColorBrush(Color.FromArgb(165, 206, 230, 252)));
     private static readonly Brush CrumbBrush = Freeze(new SolidColorBrush(Color.FromArgb(230, 224, 237, 250)));
-    private static readonly Brush MottleBrush = Freeze(new SolidColorBrush(Color.FromArgb(24, 108, 138, 174)));
+    private static readonly Brush MottleBrush = Freeze(new SolidColorBrush(Color.FromArgb(26, 150, 182, 216)));
     private static readonly Brush MeteorHeadBrush = Freeze(CreateRadial(Color.FromArgb(255, 255, 255, 255), Color.FromArgb(0, 180, 220, 255)));
     private static readonly Pen MeteorTrailOuterPen = FreezePen(Color.FromArgb(95, 168, 214, 255), 3.6);
     private static readonly Pen MeteorTrailCorePen = FreezePen(Color.FromArgb(215, 246, 252, 255), 1.4);
@@ -88,7 +88,7 @@ internal static class WeatherRenderer
     private static readonly Brush StackPipBrush = Freeze(new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)));
 
     public static void RenderWeather(DrawingContext dc, WeatherEngine weather, double width, double height,
-        double elapsedSeconds, bool reducedMotion)
+        double elapsedSeconds, bool reducedMotion, bool solids = true)
     {
         if (weather.FlashIntensity > 0.02f)
         {
@@ -104,6 +104,12 @@ internal static class WeatherRenderer
         for (var i = 0; i < particles.Count; i++)
             DrawParticle(dc, particles[i]);
 
+        if (solids) RenderSolids(dc, weather, elapsedSeconds, reducedMotion);
+    }
+
+    /// <summary>The snow machine and snowball stay solid when the weather is see-through.</summary>
+    public static void RenderSolids(DrawingContext dc, WeatherEngine weather, double elapsedSeconds, bool reducedMotion)
+    {
         if (weather.Plough.Active)
             DrawPlough(dc, weather.Plough, elapsedSeconds, reducedMotion);
 
@@ -308,7 +314,8 @@ internal static class WeatherRenderer
     private static void DrawPlough(DrawingContext dc, PloughState plough, double elapsedSeconds, bool reducedMotion)
     {
         var matrix = new Matrix();
-        if (plough.Direction < 0f) matrix.Scale(-1, 1);
+        var size = Math.Max(0.5, plough.Height / 34.0);
+        matrix.Scale(plough.Direction < 0f ? -size : size, size);
         matrix.Translate(plough.X, plough.Y);
         var transform = new MatrixTransform(matrix);
         transform.Freeze();
