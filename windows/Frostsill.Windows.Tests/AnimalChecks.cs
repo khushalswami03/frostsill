@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using Frostsill.Core;
+using Frostsill.Windows.Audio;
 using Frostsill.Windows.Desktop;
 using Frostsill.Windows.Toys;
 
@@ -25,6 +26,8 @@ internal static class AnimalChecks
         try
         {
             ToyEngine New() => new(new ToyStore(Path.Combine(folder.FullName, $"{Guid.NewGuid():N}.json")));
+            Recordings();
+            Console.WriteLine("PASS The dog, cat, penguin and sheep use their real recordings at an even loudness");
             foreach (var (kind, voice) in Animals) Voice(New(), kind, voice);
             Console.WriteLine("PASS Every animal has its own voice, answers a click once and is quiet on its own");
             foreach (var (kind, _) in Animals) Wander(New(), kind);
@@ -80,7 +83,24 @@ internal static class AnimalChecks
         var toy = Get(engine, id);
         engine.Click(Screen, new Vector2(toy.X, toy.Y - toy.ScaledHeight * 0.4f));
         Require(Heard(engine).SequenceEqual([voice]), $"Clicking {kind} must play {voice} once.");
-        Require(Get(engine, id) is { AnimalState: AnimalState.Happy, VoiceTimer: > 0f }, $"{kind} must look happy when clicked.");
+        Require(Get(engine, id) is { AnimalState: AnimalState.Happy, IsCalling: true }, $"{kind} must look happy when clicked.");
+        engine.Click(Screen, new Vector2(toy.X, toy.Y - toy.ScaledHeight * 0.4f));
+        Require(Heard(engine).Count == 0, $"{kind} must finish its call before starting another.");
+    }
+
+    private static void Recordings()
+    {
+        foreach (var (name, effect) in new[] { ("bark", SoundEffect.Bark), ("meow", SoundEffect.Meow), ("honk", SoundEffect.Honk), ("baa", SoundEffect.Baa) })
+        {
+            var recording = SoundEngine.LoadRecording(name, SoundEngine.DefaultSampleRate);
+            Require(SoundEngine.SynthesizeEffect(effect).SequenceEqual(recording), $"{effect} must play the {name} recording.");
+            Require(recording.Length is > 20000 and < 60000, $"{name} has an odd length: {recording.Length}.");
+            Require(Math.Abs(recording[0]) < 400 && Math.Abs(recording[^1]) < 400, $"{name} must start and end without a click.");
+            Require(Math.Abs(SoundEngine.LoadRecording(name, 22050).Length - recording.Length / 2) <= 1, $"{name} must keep its length at another rate.");
+        }
+        double Loudest(short[] pcm) => Enumerable.Range(0, pcm.Length / 1764).Max(i => Math.Sqrt(pcm.Skip(i * 1764).Take(1764).Average(x => (double)x * x)));
+        var levels = new[] { SoundEffect.Bark, SoundEffect.Meow, SoundEffect.Honk, SoundEffect.Baa, SoundEffect.Quack }.Select(e => Loudest(SoundEngine.SynthesizeEffect(e))).ToArray();
+        Require(levels.Max() / levels.Min() < 1.7, $"The animals must be about equally loud: {string.Join(", ", levels.Select(l => l.ToString("F0")))}.");
     }
 
     private static void Wander(ToyEngine engine, ToyKind kind)

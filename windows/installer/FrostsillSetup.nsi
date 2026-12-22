@@ -51,7 +51,7 @@ VIAddVersionKey /LANG=1033 "ProductVersion" "${AppVersion}"
 VIAddVersionKey /LANG=1033 "FileVersion" "${AppVersion}"
 VIAddVersionKey /LANG=1033 "FileDescription" "Frostsill desktop snowfall"
 VIAddVersionKey /LANG=1033 "CompanyName" "Frostsill"
-VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright Yaroslav Solovev and Frostsill contributors"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 KKS. Includes open-source parts, see LICENSE.txt"
 
 !define MUI_ABORTWARNING
 !define MUI_ICON "${__FILEDIR__}\..\Frostsill.Windows\Assets\Frostsill.ico"
@@ -222,7 +222,7 @@ installAppNotRunning:
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Frostsill"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${AppVersion}"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Frostsill"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "KKS"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Frostsill.exe,0"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

@@ -10,6 +10,10 @@
     <AssemblyName>Frostsill</AssemblyName>
     <RootNamespace>Frostsill.Windows</RootNamespace>
     <Version>0.1.0</Version>
+    <Authors>KKS</Authors>
+    <Company>KKS</Company>
+    <Product>Frostsill</Product>
+    <Copyright>Copyright 2026 KKS. Includes open-source parts, see LICENSE.txt</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/Frostsill.ico</ApplicationIcon>
@@ -21,6 +25,7 @@
     <ProjectReference Include="../Frostsill.Core/Frostsill.Core.csproj" />
     <Resource Include="Assets/*.jpg" />
     <Resource Include="Assets/Frostsill.ico" />
+    <EmbeddedResource Include="Audio/Voices/*.wav" LogicalName="Voices.%(Filename).wav" />
     <Resource Include="Decorations/Assets/*.png;Decorations/Assets/catalog.json" />
   </ItemGroup>
   <!-- Keep the published folder tidy: Frostsill.exe stays at the top, and everything it loads goes in App.
@@ -44,6 +49,10 @@
   </Target>
   <Target Name="IncludeRuntimeLicenses" AfterTargets="MoveRuntimeIntoAppFolder" Condition="'$(SelfContained)' == 'true'">
     <ItemGroup>
+      <ResolvedFileToPublish Include="$(MSBuildProjectDirectory)/../../LICENSE"
+        RelativePath="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(MSBuildProjectDirectory)/Audio/Voices/CREDITS.txt"
+        RelativePath="Licenses/animal-sounds.txt" CopyToPublishDirectory="PreserveNewest" />
       <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
         Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
         RelativePath="Licenses/dotnet-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />

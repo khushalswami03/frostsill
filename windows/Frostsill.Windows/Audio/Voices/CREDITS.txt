@@ -1,0 +1,27 @@
+ANIMAL SOUNDS IN FROSTSILL
+
+The dog, cat, penguin and sheep are real recordings from Wikimedia Commons.
+Each was cut, filtered, faded, set to an even loudness and saved as mono WAV for
+Frostsill. The duck is made in code.
+
+Dog (bark.wav)
+  "Ladrido perro" by Edo.pt2, 2026. CC0 1.0.
+  https://commons.wikimedia.org/wiki/File:Ladrido_perro.ogg
+
+Cat (meow.wav)
+  "Meow of a Siamese cat" by freemaster2, 2009. CC0 1.0.
+  https://commons.wikimedia.org/wiki/File:Meow_of_a_Siamese_cat_-_freemaster2.wav
+
+Sheep (baa.wav)
+  "Sheep bleating" by earthcalling, 2007. Public domain.
+  https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg
+
+Penguin (honk.wav)
+  Supplementary Audio S1 by Favaro L, Gamba M, Alfieri C, Pessani D and
+  McElligott A, from "Vocal individuality cues in the African penguin
+  (Spheniscus demersus): a source-filter theory approach", Scientific Reports,
+  2015, https://doi.org/10.1038/srep17255. Changed as described above.
+  Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/
+  https://commons.wikimedia.org/wiki/File:Vocal-individuality-cues-in-the-African-penguin-(Spheniscus-demersus)-a-source-filter-theory-srep17255-s2.oga
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

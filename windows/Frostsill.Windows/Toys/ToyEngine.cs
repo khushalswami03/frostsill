@@ -151,7 +151,7 @@ public sealed partial class ToyEngine
             {
                 rt.AnimalState = AnimalState.Happy;
                 rt.AnimalTimer = 1.6f;
-                rt.VoiceTimer = 0.6f;
+                rt.VoiceTimer = AnimalTraits.Get(kind).VoiceSeconds;
                 rt.Facing = x > 0.5 ? -1f : 1f;
             }
             else if (kind == ToyKind.Hedgehog)

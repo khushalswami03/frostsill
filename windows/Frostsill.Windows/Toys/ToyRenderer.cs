@@ -328,7 +328,7 @@ public static partial class ToyRenderer
             case ToyKind.PaperCrane: DrawPaperCrane(dc, rt.FlapStrength, rt.FlapPhase, rt.Alertness); break;
             case ToyKind.Walrus: DrawWalrus(dc, rt.WalrusCoat, rt.PairState, rt.WavePhase, rt.IsBlinking); break;
             case ToyKind.Puffin: DrawPuffin(dc, rt.PairState, rt.WavePhase, rt.IsBlinking); break;
-            default: DrawAnimal(dc, rt.Kind, rt.StyleVariant, rt.AnimalState, rt.Stride, rt.AnimPhase, rt.IsBlinking, rt.VoiceTimer > 0f); break;
+            default: DrawAnimal(dc, rt.Kind, rt.StyleVariant, rt.AnimalState, rt.Stride, rt.AnimPhase, rt.IsBlinking, rt.IsCalling); break;
         }
         dc.Pop();
     }

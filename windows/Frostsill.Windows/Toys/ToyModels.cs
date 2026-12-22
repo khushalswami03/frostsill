@@ -355,8 +355,15 @@ public sealed class RuntimeToy
     public AnimalState AnimalState { get; internal set; } = AnimalState.Stand;
     internal float AnimalTimer { get; set; } = 1.5f;
     internal float PlayCooldown { get; set; }
-    /// <summary>Time left with an open mouth.</summary>
+    /// <summary>Time left in the call it is making.</summary>
     public float VoiceTimer { get; internal set; }
+    /// <summary>Whether its mouth is open. The dog barks twice and the duck quacks three times, with gaps between.</summary>
+    public bool IsCalling => VoiceTimer > 0f && Kind switch
+    {
+        ToyKind.Dog => VoiceTimer is > 0.80f or < 0.36f,
+        ToyKind.Duck => (0.68f - VoiceTimer) % 0.25f < 0.17f,
+        _ => true
+    };
     /// <summary>Walking phase in radians, driven by distance so feet do not slide.</summary>
     public float Stride { get; internal set; }
     /// <summary>How far the snow under it holds it above the taskbar or window.</summary>

@@ -23,17 +23,18 @@ internal readonly record struct AnimalTraits(
     float FollowDistance,
     float StartleSpeed,
     bool ChasesYarn,
-    float Sleepiness)
+    float Sleepiness,
+    float VoiceSeconds)
 {
     internal static bool IsAnimal(ToyKind kind) => kind is ToyKind.Dog or ToyKind.Cat or ToyKind.Penguin or ToyKind.Duck or ToyKind.Sheep;
 
     internal static AnimalTraits Get(ToyKind kind) => kind switch
     {
-        ToyKind.Dog => new(44, 140, ToyAudioCue.Bark, 340, float.MaxValue, true, 0.10f),
-        ToyKind.Cat => new(34, 165, ToyAudioCue.Meow, 200, 1500, true, 0.38f),
-        ToyKind.Penguin => new(24, 58, ToyAudioCue.Honk, 260, float.MaxValue, false, 0.10f),
-        ToyKind.Duck => new(28, 84, ToyAudioCue.Quack, 280, float.MaxValue, false, 0.14f),
-        _ => new(22, 110, ToyAudioCue.Baa, 0, 1000, false, 0.24f)
+        ToyKind.Dog => new(44, 140, ToyAudioCue.Bark, 340, float.MaxValue, true, 0.10f, 1.05f),
+        ToyKind.Cat => new(34, 165, ToyAudioCue.Meow, 200, 1500, true, 0.38f, 0.95f),
+        ToyKind.Penguin => new(24, 58, ToyAudioCue.Honk, 260, float.MaxValue, false, 0.10f, 0.58f),
+        ToyKind.Duck => new(28, 84, ToyAudioCue.Quack, 280, float.MaxValue, false, 0.14f, 0.68f),
+        _ => new(22, 110, ToyAudioCue.Baa, 0, 1000, false, 0.24f, 1.15f)
     };
 }
 
@@ -57,9 +58,12 @@ public sealed partial class ToyEngine
     {
         rt.AnimalState = AnimalState.Happy;
         rt.AnimalTimer = seconds;
-        rt.VoiceTimer = 0.6f;
         rt.IsBlinking = false;
-        EnqueueCueLocked(AnimalTraits.Get(rt.Kind).Voice);
+        // Let it finish its call instead of piling calls on top of each other.
+        if (rt.VoiceTimer > 0.1f) return;
+        var traits = AnimalTraits.Get(rt.Kind);
+        rt.VoiceTimer = traits.VoiceSeconds;
+        EnqueueCueLocked(traits.Voice);
     }
 
     private void PetAnimalLocked(RuntimeToy rt, Vector2 point)

@@ -1,8 +1,8 @@
 # Frostsill
 
-Interactive winter weather for the Windows 11 desktop. Snow settles on your windows and taskbar, toys live on your screen, and the whole thing can be paused from the tray.
+Created by **KKS**.
 
-Frostsill is based on [Snowy](https://github.com/soloiaros/snowy-mac) by soloiaros. See [CREDITS.md](CREDITS.md) for what comes from the original and what is new.
+Interactive winter weather for the Windows 11 desktop. Snow settles on your windows and taskbar, toys live on your screen, and the whole thing can be paused from the tray.
 
 > This is an early preview. There is no download yet, so you need to build it yourself.
 
@@ -66,4 +66,4 @@ Settings, toys, scenes and logs stay on your PC in `%LOCALAPPDATA%\Frostsill`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Based in part on the open-source project [Snowy](https://github.com/soloiaros/snowy-mac). More in [CREDITS.md](CREDITS.md).
