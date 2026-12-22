@@ -148,6 +148,8 @@ try {
         & (Join-Path $PSScriptRoot "scan-defender.ps1") -Path $scanPaths -UpdateSignatures:$UpdateDefenderSignatures
         if ($LASTEXITCODE -eq 2 -and $AllowDefenderUnavailable) {
             Write-Warning "Defender is unavailable. This preview has no Defender scan result."
+            # GitHub Actions ends the step with the last exit code, so clear the one accepted here.
+            $global:LASTEXITCODE = 0
         } elseif ($LASTEXITCODE -ne 0) {
             throw "The Windows Defender gate failed (exit $LASTEXITCODE)."
         }

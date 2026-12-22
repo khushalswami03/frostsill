@@ -98,6 +98,8 @@ function Invoke-DefenderScan {
     $scanExitCode = $LASTEXITCODE
     if ($scanExitCode -eq 2 -and $AllowDefenderUnavailable) {
         Write-Warning 'Defender is unavailable. This unsigned setup preview has no clean scan result.'
+        # GitHub Actions ends the step with the last exit code, so clear the one accepted here.
+        $global:LASTEXITCODE = 0
         return
     }
     if ($scanExitCode -ne 0) { throw "The Defender scan gate failed with exit code $scanExitCode." }
