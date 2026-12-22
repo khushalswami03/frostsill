@@ -556,80 +556,80 @@ internal static partial class Program
                 ids[kind] = id;
             }
             Assert(engine.Count == 12, $"Expected 12 active toys, got {engine.Count}.");
-            Assert(engine.HasActiveCabinFire, "Spawned lit cabin must report HasActiveCabinFire == true.");
+            Assert(engine.HasLitStove, "A lit stove must report HasLitStove == true.");
 
             var cues = new List<ToyAudioCue>();
             engine.DrainAudioCues(cues);
-            Assert(cues.Contains(ToyAudioCue.FireStart), "Cabin spawn should emit FireStart cue.");
+            Assert(cues.Contains(ToyAudioCue.FireStart), "Stove spawn should emit FireStart cue.");
 
-            // Place Giant & GiantPal closer so snowball toss triggers cleanly.
+            // The walrus and puffin share one coat setting.
             var snap = new List<RuntimeToy>(16);
-            engine.Update(screens, bodies, null, 1f / 60f, reducedMotion: false, GiantFurStyle.Cocoa);
+            engine.Update(screens, bodies, null, 1f / 60f, reducedMotion: false, WalrusCoatStyle.Cinnamon);
             engine.SnapshotScreen(screen, snap);
-            var giantRt = snap.First(t => t.Kind == ToyKind.Giant);
-            var friendRt = snap.First(t => t.Kind == ToyKind.GiantPal);
-            Assert(giantRt.GiantFur == GiantFurStyle.Cocoa && friendRt.GiantFur == GiantFurStyle.Cocoa,
-                "Giant fur style must propagate to runtime toys.");
+            var walrusRt = snap.First(t => t.Kind == ToyKind.Walrus);
+            var puffinRt = snap.First(t => t.Kind == ToyKind.Puffin);
+            Assert(walrusRt.WalrusCoat == WalrusCoatStyle.Cinnamon && puffinRt.WalrusCoat == WalrusCoatStyle.Cinnamon,
+                "Walrus coat must propagate to runtime toys.");
 
-            // Run simulation for ~10s at 60 fps and check Robin, Fox pawprints, SkyTram motion, Lantern, Tree, Snowman.
-            var feederBefore = snap.First(t => t.Kind == ToyKind.Feeder);
-            var cableBeforeX = snap.First(t => t.Kind == ToyKind.SkyTram).X;
-            bool sawRobinActive = false;
-            bool sawFoxPawPrints = false;
+            // Run simulation for ~10s at 60 fps and watch the seal, hedgehog footprints and balloon.
+            var sealBefore = snap.First(t => t.Kind == ToyKind.Seal);
+            var balloonBeforeX = snap.First(t => t.Kind == ToyKind.Balloon).X;
+            bool sawSeal = false;
+            bool sawFootprints = false;
             for (int f = 0; f < 600; f++)
             {
-                engine.Update(screens, bodies, null, 1f / 60f, reducedMotion: false, GiantFurStyle.White);
+                engine.Update(screens, bodies, null, 1f / 60f, reducedMotion: false, WalrusCoatStyle.Slate);
                 if (f % 15 == 0)
                 {
                     engine.SnapshotScreen(screen, snap);
-                    var feeder = snap.First(t => t.Kind == ToyKind.Feeder);
-                    if (feeder.RobinState != RobinState.Hidden) sawRobinActive = true;
-                    var fox = snap.First(t => t.Kind == ToyKind.Fox);
-                    if (fox.PawPrintCount > 0) sawFoxPawPrints = true;
+                    var seal = snap.First(t => t.Kind == ToyKind.Seal);
+                    if (seal.SealState != SealState.Hidden) sawSeal = true;
+                    var hedgehog = snap.First(t => t.Kind == ToyKind.Hedgehog);
+                    if (hedgehog.TinyPrintCount > 0) sawFootprints = true;
                 }
             }
             engine.SnapshotScreen(screen, snap);
-            var cableAfterX = snap.First(t => t.Kind == ToyKind.SkyTram).X;
-            Assert(sawRobinActive, "Feeder must attract autonomous Robin during simulation.");
-            Assert(sawFoxPawPrints, "Walking Fox must leave snow pawprints.");
-            Assert(MathF.Abs(cableAfterX - cableBeforeX) > 5f, $"SkyTram must glide along wire (moved {cableAfterX - cableBeforeX:F2}).");
+            var balloonAfterX = snap.First(t => t.Kind == ToyKind.Balloon).X;
+            Assert(sawSeal, "The seal must surface on its own.");
+            Assert(sawFootprints, "A walking hedgehog must leave footprints.");
+            Assert(MathF.Abs(balloonAfterX - balloonBeforeX) > 5f, $"The balloon must drift (moved {balloonAfterX - balloonBeforeX:F2}).");
 
-            // Test hit-test, click interactions (Tree chime/ding, Lantern toggle, Snowman style cycle), and drag.
-            var treeRt = snap.First(t => t.Kind == ToyKind.Tree);
-            var treePt = new Vector2(treeRt.X, treeRt.BaseY - treeRt.ScaledHeight * 0.5f);
-            Assert(engine.HitTest(screen, treePt) == treeRt.Id, "HitTest must detect Tree.");
+            // Test hit-test, click interactions (chimes, aurora jar, snow owl styles), and drag.
+            var chimesRt = snap.First(t => t.Kind == ToyKind.Chimes);
+            var chimesPt = new Vector2(chimesRt.X, chimesRt.BaseY - chimesRt.ScaledHeight * 0.5f);
+            Assert(engine.HitTest(screen, chimesPt) == chimesRt.Id, "HitTest must detect the chimes.");
             cues.Clear();
-            Assert(engine.Click(screen, treePt), "Clicking Tree must succeed.");
+            Assert(engine.Click(screen, chimesPt), "Clicking the chimes must succeed.");
             engine.DrainAudioCues(cues);
-            Assert(cues.Any(c => c is ToyAudioCue.Ding or ToyAudioCue.Chime), "Clicking Tree must ring baubles.");
+            Assert(cues.Any(c => c is ToyAudioCue.Ding or ToyAudioCue.Chime), "Clicking the chimes must ring them.");
 
-            var lanternRt = snap.First(t => t.Kind == ToyKind.Lantern);
-            var lanternPt = new Vector2(lanternRt.X, lanternRt.BaseY - lanternRt.ScaledHeight * 0.5f);
-            bool wasLit = lanternRt.IsLit;
+            var jarRt = snap.First(t => t.Kind == ToyKind.AuroraJar);
+            var jarPt = new Vector2(jarRt.X, jarRt.BaseY - jarRt.ScaledHeight * 0.5f);
+            bool wasLit = jarRt.IsLit;
             cues.Clear();
-            Assert(engine.Click(screen, lanternPt), "Clicking Lantern must succeed.");
+            Assert(engine.Click(screen, jarPt), "Clicking the aurora jar must succeed.");
             engine.DrainAudioCues(cues);
             engine.SnapshotScreen(screen, snap);
-            Assert(snap.First(t => t.Id == lanternRt.Id).IsLit != wasLit, "Clicking Lantern must toggle IsLit.");
-            Assert(cues.Contains(ToyAudioCue.Tink), "Clicking Lantern must emit Tink cue.");
+            Assert(snap.First(t => t.Id == jarRt.Id).IsLit != wasLit, "Clicking the aurora jar must toggle IsLit.");
+            Assert(cues.Contains(ToyAudioCue.Tink), "Clicking the aurora jar must emit Tink cue.");
 
-            var snowmanRt = snap.First(t => t.Kind == ToyKind.Snowman);
-            int prevVariant = snowmanRt.StyleVariant;
-            Assert(engine.Click(screen, new Vector2(snowmanRt.X, snowmanRt.BaseY - snowmanRt.ScaledHeight * 0.5f)), "Clicking Snowman must succeed.");
+            var owlRt = snap.First(t => t.Kind == ToyKind.SnowOwl);
+            int prevVariant = owlRt.StyleVariant;
+            Assert(engine.Click(screen, new Vector2(owlRt.X, owlRt.BaseY - owlRt.ScaledHeight * 0.5f)), "Clicking the snow owl must succeed.");
             engine.SnapshotScreen(screen, snap);
-            Assert(snap.First(t => t.Id == snowmanRt.Id).StyleVariant != prevVariant,
-                "Clicking Snowman must cycle hat/scarf/face variant.");
+            Assert(snap.First(t => t.Id == owlRt.Id).StyleVariant != prevVariant,
+                "Clicking the snow owl must change its style.");
 
-            var sledRt = snap.First(t => t.Kind == ToyKind.Sled);
-            var sledPt = new Vector2(sledRt.X, sledRt.BaseY - sledRt.ScaledHeight * 0.5f);
-            Assert(engine.BeginDrag(screen, sledPt, out var draggedId) && draggedId == sledRt.Id, "BeginDrag must capture Sled.");
-            Assert(engine.DragTo(draggedId, screen, new Vector2(sledPt.X + 80f, sledPt.Y)), "DragTo must move Sled.");
-            Assert(engine.EndDrag(draggedId), "EndDrag must release Sled cleanly.");
+            var stoneRt = snap.First(t => t.Kind == ToyKind.CurlingStone);
+            var stonePt = new Vector2(stoneRt.X, stoneRt.BaseY - stoneRt.ScaledHeight * 0.5f);
+            Assert(engine.BeginDrag(screen, stonePt, out var draggedId) && draggedId == stoneRt.Id, "BeginDrag must capture the stone.");
+            Assert(engine.DragTo(draggedId, screen, new Vector2(stonePt.X + 80f, stonePt.Y)), "DragTo must move the stone.");
+            Assert(engine.EndDrag(draggedId), "EndDrag must release the stone cleanly.");
 
-            // Test PutAllAway stops cabin fire cleanly.
+            // Test PutAllAway stops the stove cleanly.
             engine.PutAllAway();
             Assert(engine.Count == 0, "PutAllAway must remove all toys.");
-            Assert(!engine.HasActiveCabinFire, "HasActiveCabinFire must be false after PutAllAway.");
+            Assert(!engine.HasLitStove, "HasLitStove must be false after PutAllAway.");
         }
         finally { TryDeleteDirectory(tempDir); }
     }
@@ -644,13 +644,13 @@ internal static partial class Program
             var store = new ToyStore(path);
             var items = new List<PlacedToy>
             {
-                new() { Id = Guid.NewGuid(), Kind = ToyKind.Cabin, ScreenId = "D1", NormalizedX = 0.25, NormalizedY = 1.0, IsLit = true, Scale = 1.1f },
-                new() { Id = Guid.NewGuid(), Kind = ToyKind.Snowman, ScreenId = "D1", NormalizedX = 0.72, NormalizedY = 1.0, StyleVariant = 5, Scale = 0.9f }
+                new() { Id = Guid.NewGuid(), Kind = ToyKind.Stove, ScreenId = "D1", NormalizedX = 0.25, NormalizedY = 1.0, IsLit = true, Scale = 1.1f },
+                new() { Id = Guid.NewGuid(), Kind = ToyKind.SnowOwl, ScreenId = "D1", NormalizedX = 0.72, NormalizedY = 1.0, StyleVariant = 5, Scale = 0.9f }
             };
             Assert(store.Save(items), "ToyStore.Save must succeed in temp directory.");
             var loaded = store.Load();
             Assert(loaded.Count == 2, $"Expected 2 round-tripped toys, got {loaded.Count}.");
-            Assert(loaded[0].Kind == ToyKind.Cabin && loaded[1].Kind == ToyKind.Snowman && loaded[1].StyleVariant == 5,
+            Assert(loaded[0].Kind == ToyKind.Stove && loaded[1].Kind == ToyKind.SnowOwl && loaded[1].StyleVariant == 5,
                 "ToyStore round-trip must preserve Kind and StyleVariant.");
 
             // Corrupt JSON must degrade cleanly to empty list.
@@ -669,8 +669,8 @@ internal static partial class Program
             int x = 0;
             foreach (var kind in Enum.GetValues<ToyKind>())
             {
-                ToyRenderer.DrawToyIcon(dc, kind, new Rect(x, 0, 32, 32), GiantFurStyle.White);
-                ToyRenderer.DrawToyIcon(dc, kind, new Rect(x, 36, 32, 32), GiantFurStyle.Cocoa);
+                ToyRenderer.DrawToyIcon(dc, kind, new Rect(x, 0, 32, 32), WalrusCoatStyle.Slate);
+                ToyRenderer.DrawToyIcon(dc, kind, new Rect(x, 36, 32, 32), WalrusCoatStyle.Cinnamon);
                 x += 34;
             }
         }
@@ -770,7 +770,7 @@ internal static partial class Program
         {
             Effect = "invalid",
             Preset = "ultra",
-            GiantFur = "neon",
+            WalrusCoat = "neon",
             SoundVolume = double.NaN,
             WindX = 10f,
             WindY = 0f,
@@ -779,7 +779,7 @@ internal static partial class Program
         settings.Normalize();
         Assert(settings.Effect == "Snow", "Invalid Effect must normalize to Snow.");
         Assert(settings.Preset == "Steady", "Invalid Preset must normalize to Steady.");
-        Assert(settings.GiantFur == "White", "Invalid GiantFur must normalize to White.");
+        Assert(settings.WalrusCoat == "Slate", "Invalid WalrusCoat must normalize to Slate.");
         AssertClose(settings.SoundVolume, 0.45, 1e-6, "NaN SoundVolume must normalize to 0.45.");
         AssertClose(settings.Wind.Length(), 1f, 1e-4, "Oversized wind must normalize to unit length.");
         Assert(settings.SnowlessApps.Count == WeatherSettings.MaxSnowlessApps,
@@ -924,15 +924,15 @@ internal static partial class Program
             var secondary = new DesktopScreen("D2", "Secondary", 1920, 0, 1280, 720, 1f);
             var primaryTaskbar = new Body(1, new Vector2(0, 1032), new Vector2(1920, 48), BodyKind.Taskbar, 0);
 
-            engine.Spawn(ToyKind.Snowman, primary, 0.5);
-            engine.Spawn(ToyKind.Fox, secondary, 0.5);
+            engine.Spawn(ToyKind.SnowOwl, primary, 0.5);
+            engine.Spawn(ToyKind.Hedgehog, secondary, 0.5);
 
             // Step primary with taskbar + fast cursor movement near center; step secondary with NO taskbar and NO cursor.
             for (int f = 0; f < 10; f++)
             {
                 var fastCursor = new Vector2(640f + (f % 2 == 0 ? -120f : 120f), 690f);
-                engine.UpdateScreen(primary, [primaryTaskbar], fastCursor, 1f / 60f, reducedMotion: false, GiantFurStyle.White);
-                engine.UpdateScreen(secondary, [], null, 1f / 60f, reducedMotion: false, GiantFurStyle.White);
+                engine.UpdateScreen(primary, [primaryTaskbar], fastCursor, 1f / 60f, reducedMotion: false, WalrusCoatStyle.Slate);
+                engine.UpdateScreen(secondary, [], null, 1f / 60f, reducedMotion: false, WalrusCoatStyle.Slate);
             }
 
             var pSnap = new List<RuntimeToy>(4);
@@ -940,11 +940,11 @@ internal static partial class Program
             engine.SnapshotScreen(primary, pSnap);
             engine.SnapshotScreen(secondary, sSnap);
 
-            var snowman = pSnap.Single(t => t.Kind == ToyKind.Snowman);
-            var fox = sSnap.Single(t => t.Kind == ToyKind.Fox);
-            AssertClose(snowman.BaseY, 1032f, 1.0, "Primary Snowman must rest on primary taskbar (Y=1032).");
-            AssertClose(fox.BaseY, 720f, 1.0, "Secondary Fox must rest on its own floor (Y=720), not primary taskbar.");
-            Assert(fox.FoxState != FoxState.Startled, "Fast cursor on primary monitor must not startle Fox on secondary monitor.");
+            var owl = pSnap.Single(t => t.Kind == ToyKind.SnowOwl);
+            var hedgehog = sSnap.Single(t => t.Kind == ToyKind.Hedgehog);
+            AssertClose(owl.BaseY, 1032f, 1.0, "The primary snow owl must rest on primary taskbar (Y=1032).");
+            AssertClose(hedgehog.BaseY, 720f, 1.0, "The secondary hedgehog must rest on its own floor (Y=720), not primary taskbar.");
+            Assert(hedgehog.HedgehogState != HedgehogState.Curl, "A fast pointer on one display must not curl up a hedgehog on another.");
         }
         finally { TryDeleteDirectory(tempDir); }
     }

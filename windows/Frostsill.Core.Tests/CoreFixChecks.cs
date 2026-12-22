@@ -123,8 +123,8 @@ internal static class CoreFixChecks
                     pointerShakeEnabled: false, simulation: snow);
                 Require(!engine.Snowball.Active, $"Snowball must never activate during {nonSnow}.");
             }
-            Require(engine.ConsumeCompletedSnowman() is null && engine.Snowball.StackedCount == 0,
-                $"Snowman must never stack or spawn during {nonSnow}.");
+            Require(engine.ConsumeCompletedFigure() is null && engine.Snowball.StackedCount == 0,
+                $"A figure must never stack or spawn during {nonSnow}.");
         }
 
         // 2. WeatherEffect.Snow in empty air (no settled or loose snow) must never start a snowball.
@@ -142,7 +142,7 @@ internal static class CoreFixChecks
         emptyEngine.Step(1f / 60f, 800, 600, Vector2.Zero, [ledge], null,
             isDraggingSnow: false, WeatherEffect.Snow, WeatherPreset.Steady, reducedMotion: true,
             pointerShakeEnabled: false, simulation: emptySim);
-        Require(emptyEngine.ConsumeCompletedSnowman() is null, "Empty air drag must never spawn a snowman.");
+        Require(emptyEngine.ConsumeCompletedFigure() is null, "Empty air drag must never spawn a figure.");
 
         // 3. WeatherEffect.Snow with real settled snow near cursor rolls and grows properly.
         var validEngine = new WeatherEngine();

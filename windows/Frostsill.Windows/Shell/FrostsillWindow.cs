@@ -197,9 +197,9 @@ internal static class FrostsillWindow
         content.Children.Add(Group("Weather and toys",
         [
             (Interface.SparklePath, "Change the weather", "Pick an effect and intensity in Weather. Clear skies gradually melt snow. Clear snow (Sweep in the tray) removes it immediately. Pause freezes the desktop effects."),
-            (Interface.SnowflakePath, "Build a snowman", "Choose Shovel or hold Alt and drag over the desktop to roll a snowball. Drop three large balls to build a snowman."),
+            (Interface.SnowflakePath, "Build a snow owl", "Choose Shovel or hold Alt and drag over the desktop to roll a snowball. Drop three large balls to build a snow owl."),
             (OverAppsPath, "Work under the weather", "Over apps keeps weather and toys visible as you work. Click through to type or scroll. Hold Ctrl+Alt to play with toys without leaving your app. Adjust opacity and app exclusions in Settings. Pause hides the overlay."),
-            (Interface.TreePath, "Play with toys", "Pick a toy, then hold Ctrl+Alt or switch on Play with toys. Click or drag the toy without leaving your app. Release a fast drag to toss a snowball, sled or pet. Roll a snowball into a tree for a chime."),
+            (Interface.TreePath, "Play with toys", "Pick a toy, then hold Ctrl+Alt or switch on Play with toys. Click or drag the toy without leaving your app. Release a fast drag to toss the yarn ball, curling stone or an animal. Roll the yarn into the icicle chimes, or knock one curling stone into another."),
             (Interface.SettingsPath, "Reduce resource use", "Set a lower frame limit in Settings. Battery saver caps animation at 60 fps, and Windows reduced motion takes priority.")
         ]));
         content.Children.Add(Group("Make it yours",

@@ -75,7 +75,7 @@ public sealed class WeatherEngine
     public float FlashIntensity => _flashIntensity;
     public PloughState Plough => _plough;
     public RollingSnowball Snowball => _snowball;
-    public Vector2? CompletedSnowmanPosition { get; private set; }
+    public Vector2? CompletedFigurePosition { get; private set; }
 
     public static Snowfall ToSnowfall(WeatherPreset preset) => preset switch
     {
@@ -102,10 +102,10 @@ public sealed class WeatherEngine
         _audioCues.Clear();
     }
 
-    public Vector2? ConsumeCompletedSnowman()
+    public Vector2? ConsumeCompletedFigure()
     {
-        var completed = CompletedSnowmanPosition;
-        CompletedSnowmanPosition = null;
+        var completed = CompletedFigurePosition;
+        CompletedFigurePosition = null;
         return completed;
     }
 
@@ -121,7 +121,7 @@ public sealed class WeatherEngine
         _plough = default;
         _snowball = default;
         _lastSnowballCursor = null;
-        CompletedSnowmanPosition = null;
+        CompletedFigurePosition = null;
         _flashIntensity = 0f;
         _lightningTimer = 4.2f;
         _spawnAccumulator = 0f;
@@ -248,7 +248,7 @@ public sealed class WeatherEngine
                 nextStack++;
                 if (nextStack >= 3)
                 {
-                    CompletedSnowmanPosition = _snowball.Position;
+                    CompletedFigurePosition = _snowball.Position;
                     nextStack = 0;
                     QueueCue(WeatherAudioCue.Plop);
                     QueueCue(WeatherAudioCue.Pop);

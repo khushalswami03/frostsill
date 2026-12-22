@@ -107,20 +107,20 @@ internal sealed class SettingsPanel : ScrollViewer
         var interactBody = new StackPanel { Margin = new Thickness(12, 10, 12, 8) };
         interactBody.Children.Add(ToggleRow("Shake pointer for snow globe", settings.PointerShakeGlobe, v => settings.PointerShakeGlobe = v));
 
-        var furRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 10), VerticalAlignment = VerticalAlignment.Center };
-        furRow.Children.Add(new TextBlock { Text = "Frost Giant coat", FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
-        var furCombo = new ComboBox { ItemsSource = WeatherSettings.ValidGiantFurs, SelectedItem = settings.GiantFur, Width = 130 };
-        AutomationProperties.SetName(furCombo, "Frost Giant coat");
-        furCombo.SelectionChanged += (_, _) =>
+        var coatRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 10), VerticalAlignment = VerticalAlignment.Center };
+        coatRow.Children.Add(new TextBlock { Text = "Walrus coat", FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
+        var coatCombo = new ComboBox { ItemsSource = WeatherSettings.ValidWalrusCoats, SelectedItem = settings.WalrusCoat, Width = 130 };
+        AutomationProperties.SetName(coatCombo, "Walrus coat");
+        coatCombo.SelectionChanged += (_, _) =>
         {
-            if (furCombo.SelectedItem is string fur)
+            if (coatCombo.SelectedItem is string coat)
             {
-                settings.GiantFur = fur;
+                settings.WalrusCoat = coat;
                 onChanged();
             }
         };
-        furRow.Children.Add(furCombo);
-        interactBody.Children.Add(furRow);
+        coatRow.Children.Add(coatCombo);
+        interactBody.Children.Add(coatRow);
 
         var loginCheck = new CheckBox
         {

@@ -16,10 +16,10 @@ public sealed class ToyEngine
     private const int MaxAudioCues = 64;
     private const float FlickThreshold = 470f; // DIP/s
     private const float MinFlickTravel = 25f;
-    private const float SnowmanDragSnapDip = 32f;
-    private const float CableMinNormY = 0.07f;
-    private const float CableMaxNormY = 0.42f;
-    private const float DefaultCableNormY = 0.14f;
+    private const float DragSnapDip = 32f;
+    private const float FloatMinNormY = 0.07f;
+    private const float FloatMaxNormY = 0.42f;
+    private const float DefaultFloatNormY = 0.14f;
 
     private readonly object _gate = new();
     private readonly object _saveGate = new();
@@ -60,7 +60,7 @@ public sealed class ToyEngine
         }
     }
 
-    public bool HasActiveCabinFire
+    public bool HasLitStove
     {
         get
         {
@@ -68,7 +68,7 @@ public sealed class ToyEngine
             {
                 for (var i = 0; i < _placed.Count; i++)
                 {
-                    if (_placed[i].Kind == ToyKind.Cabin && _placed[i].IsLit)
+                    if (_placed[i].Kind == ToyKind.Stove && _placed[i].IsLit)
                         return true;
                 }
                 return false;
@@ -87,7 +87,7 @@ public sealed class ToyEngine
                 var item = loaded[i];
                 if (!item.Normalize()) continue;
                 _placed.Add(item);
-                _runtime[item.Id] = CreateRuntime(item, 1920f, 1080f, GiantFurStyle.White);
+                _runtime[item.Id] = CreateRuntime(item, 1920f, 1080f, WalrusCoatStyle.Slate);
             }
         }
     }
@@ -127,7 +127,7 @@ public sealed class ToyEngine
             var x = normX.HasValue && double.IsFinite(normX.Value)
                 ? Math.Clamp(normX.Value, 0.04, 0.96)
                 : ChooseSpreadNormX(screen.Id, kind);
-            var y = entry.PrefersUpperWire ? DefaultCableNormY : 1.0;
+            var y = entry.FloatsHigh ? DefaultFloatNormY : 1.0;
 
             id = Guid.NewGuid();
             var placed = new PlacedToy
@@ -144,25 +144,22 @@ public sealed class ToyEngine
             placed.Normalize();
             _placed.Add(placed);
 
-            var rt = CreateRuntime(placed, dipW, dipH, GiantFurStyle.White);
+            var rt = CreateRuntime(placed, dipW, dipH, WalrusCoatStyle.Slate);
             SyncPlacementPosition(rt, dipW, dipH, GetBodiesForScreenLocked(screen.Id, dipW, dipH));
-            if (kind == ToyKind.Feeder)
+            if (kind == ToyKind.Hedgehog)
             {
-                rt.RobinState = RobinState.Hidden;
-                rt.RobinStateTimer = 1.6f;
-                rt.RobinX = rt.X + 180f;
-                rt.RobinY = MathF.Max(24f, rt.BaseY - 190f);
-            }
-            else if (kind == ToyKind.Fox)
-            {
-                rt.FoxState = FoxState.Enter;
-                rt.FoxStateTimer = 1.4f;
+                rt.HedgehogState = HedgehogState.Enter;
+                rt.HedgehogStateTimer = 1.4f;
                 rt.Facing = x > 0.5 ? -1f : 1f;
             }
-            else if (kind == ToyKind.Giant || kind == ToyKind.GiantPal)
+            else if (kind == ToyKind.PaperCrane)
             {
-                rt.GiantState = GiantState.Wave;
-                rt.GiantStateTimer = 1.8f;
+                rt.FlapStrength = 1f;
+            }
+            else if (kind == ToyKind.Walrus || kind == ToyKind.Puffin)
+            {
+                rt.PairState = PairState.Wave;
+                rt.PairStateTimer = 1.8f;
             }
             SpawnSparkleBurst(rt, rt.X, rt.BaseY - rt.ScaledHeight * 0.55f, 4);
 
@@ -170,13 +167,13 @@ public sealed class ToyEngine
             EnsureScreenSizeLocked(screen.Id, dipW, dipH);
             EnqueueCueLocked(kind switch
             {
-                ToyKind.Cabin => ToyAudioCue.FireStart,
-                ToyKind.SkyTram => ToyAudioCue.Bells,
-                ToyKind.Lantern => ToyAudioCue.Tink,
-                ToyKind.Tree => ToyAudioCue.Chime,
-                ToyKind.Sled => ToyAudioCue.Swoosh,
-                ToyKind.Snowball => ToyAudioCue.Crunch,
-                ToyKind.Giant or ToyKind.GiantPal => ToyAudioCue.Hoo,
+                ToyKind.Stove => ToyAudioCue.FireStart,
+                ToyKind.Balloon or ToyKind.PaperCrane => ToyAudioCue.Swoosh,
+                ToyKind.AuroraJar => ToyAudioCue.Tink,
+                ToyKind.Chimes => ToyAudioCue.Chime,
+                ToyKind.CurlingStone => ToyAudioCue.Swoosh,
+                ToyKind.YarnBall => ToyAudioCue.Pop,
+                ToyKind.Walrus or ToyKind.Puffin => ToyAudioCue.Hoo,
                 _ => ToyAudioCue.Plop
             });
             snapshot = ClonePlacedLocked();
@@ -188,7 +185,7 @@ public sealed class ToyEngine
         return id;
     }
 
-    public Guid SpawnSnowmanAt(DesktopScreen screen, Vector2 position)
+    public Guid SpawnSnowOwlAt(DesktopScreen screen, Vector2 position)
     {
         if (!TryGetScreenDipSize(screen, out var dipW, out var dipH)) return Guid.Empty;
         if (!IsFinite(position)) return Guid.Empty;
@@ -200,12 +197,12 @@ public sealed class ToyEngine
         {
             if (_placed.Count >= ToyStore.MaxToys) return Guid.Empty;
 
-            var entry = ToyCatalog.Get(ToyKind.Snowman);
+            var entry = ToyCatalog.Get(ToyKind.SnowOwl);
             var halfW = entry.Width * 0.5f;
             var normX = Math.Clamp(Math.Clamp(position.X, halfW, MathF.Max(halfW, dipW - halfW)) / dipW, 0.03, 0.97);
             var groundY = ResolveGroundY(GetBodiesForScreenLocked(screen.Id, dipW, dipH), Math.Clamp(position.X, 0f, dipW), dipH);
             var dropY = Math.Clamp(position.Y, MathF.Min(entry.Height * 0.5f, groundY), groundY);
-            var normY = groundY - dropY <= SnowmanDragSnapDip
+            var normY = groundY - dropY <= DragSnapDip
                 ? 1.0
                 : Math.Clamp(dropY / dipH, 0.15, 1.0);
 
@@ -213,18 +210,18 @@ public sealed class ToyEngine
             var placed = new PlacedToy
             {
                 Id = id,
-                Kind = ToyKind.Snowman,
+                Kind = ToyKind.SnowOwl,
                 ScreenId = screen.Id.Trim(),
                 NormalizedX = normX,
                 NormalizedY = normY,
                 IsLit = true,
-                StyleVariant = (int)(NextRandom() % 3u),
+                StyleVariant = (int)(NextRandom() % (uint)PlacedToy.SnowOwlVariantCount),
                 Scale = 1f
             };
             placed.Normalize();
             _placed.Add(placed);
 
-            var rt = CreateRuntime(placed, dipW, dipH, GiantFurStyle.White);
+            var rt = CreateRuntime(placed, dipW, dipH, WalrusCoatStyle.Slate);
             SyncPlacementPosition(rt, dipW, dipH, GetBodiesForScreenLocked(screen.Id, dipW, dipH));
             rt.SquashX = 1.18f;
             rt.SquashY = 0.84f;
@@ -252,11 +249,11 @@ public sealed class ToyEngine
             var index = FindPlacedIndexLocked(id);
             if (index < 0) return false;
 
-            var hadFire = HasActiveCabinFireLocked();
+            var hadFire = HasLitStoveLocked();
             _placed.RemoveAt(index);
             _runtime.Remove(id);
             if (_draggingId == id) _draggingId = null;
-            if (hadFire && !HasActiveCabinFireLocked())
+            if (hadFire && !HasLitStoveLocked())
                 EnqueueCueLocked(ToyAudioCue.FireStop);
             snapshot = ClonePlacedLocked();
             saveSequence = ++_saveSequence;
@@ -307,7 +304,7 @@ public sealed class ToyEngine
         lock (_gate)
         {
             if (_placed.Count == 0 && _runtime.Count == 0) return;
-            var hadFire = HasActiveCabinFireLocked();
+            var hadFire = HasLitStoveLocked();
             _placed.Clear();
             _runtime.Clear();
             _draggingId = null;
@@ -372,12 +369,12 @@ public sealed class ToyEngine
         Vector2? cursor,
         float dt,
         bool reducedMotion,
-        GiantFurStyle giantFur)
+        WalrusCoatStyle walrusCoat)
     {
         if (screens is null || screens.Count == 0) return;
         if (!float.IsFinite(dt) || dt <= 0f) return;
         dt = Math.Clamp(dt, 0f, MaxDeltaSeconds);
-        if (!Enum.IsDefined(giantFur)) giantFur = GiantFurStyle.White;
+        if (!Enum.IsDefined(walrusCoat)) walrusCoat = WalrusCoatStyle.Slate;
 
         Vector2? cleanCursor = cursor.HasValue && IsFinite(cursor.Value) ? cursor.Value : null;
         PlacedToy[]? landing = null;
@@ -417,7 +414,7 @@ public sealed class ToyEngine
 
                 IReadOnlyList<Body> screenBodies = GetBodiesForScreenLocked(screen.Id, dipW, dipH);
 
-                UpdateScreenLocked(screen, dipW, dipH, screenBodies, cleanCursor, cursorSpeed, steps, stepDt, reducedMotion, giantFur);
+                UpdateScreenLocked(screen, dipW, dipH, screenBodies, cleanCursor, cursorSpeed, steps, stepDt, reducedMotion, walrusCoat);
             }
             if (_activeScreenIdsScratch.Count > 0)
                 PruneDisconnectedScreensLocked(_activeScreenIdsScratch);
@@ -432,12 +429,12 @@ public sealed class ToyEngine
         Vector2? cursor,
         float dt,
         bool reducedMotion,
-        GiantFurStyle giantFur)
+        WalrusCoatStyle walrusCoat)
     {
         if (!TryGetScreenDipSize(screen, out var dipW, out var dipH)) return;
         if (!float.IsFinite(dt) || dt <= 0f) return;
         dt = Math.Clamp(dt, 0f, MaxDeltaSeconds);
-        if (!Enum.IsDefined(giantFur)) giantFur = GiantFurStyle.White;
+        if (!Enum.IsDefined(walrusCoat)) walrusCoat = WalrusCoatStyle.Slate;
 
         Vector2? cleanCursor = cursor.HasValue && IsFinite(cursor.Value) ? cursor.Value : null;
         PlacedToy[]? landing = null;
@@ -478,7 +475,7 @@ public sealed class ToyEngine
             EnsureScreenSizeLocked(screen.Id, dipW, dipH);
             var steps = Math.Clamp((int)MathF.Ceiling(dt / MaxSubstepSeconds), 1, MaxSubsteps);
             var stepDt = dt / steps;
-            UpdateScreenLocked(screen, dipW, dipH, screenBodies, cleanCursor, cursorSpeed, steps, stepDt, reducedMotion, giantFur);
+            UpdateScreenLocked(screen, dipW, dipH, screenBodies, cleanCursor, cursorSpeed, steps, stepDt, reducedMotion, walrusCoat);
             landing = TakeLandingSnapshotLocked(out saveSequence);
         }
         if (landing is not null) SaveSnapshot(landing, saveSequence);
@@ -561,7 +558,7 @@ public sealed class ToyEngine
         int steps,
         float stepDt,
         bool reducedMotion,
-        GiantFurStyle giantFur)
+        WalrusCoatStyle walrusCoat)
     {
         _screenScratch.Clear();
         for (var i = 0; i < _placed.Count; i++)
@@ -576,14 +573,17 @@ public sealed class ToyEngine
         for (var step = 0; step < steps; step++)
         {
             for (var i = 0; i < _screenScratch.Count; i++)
-                StepToyLocked(_screenScratch[i], dipW, dipH, screenBodies, cleanCursor, cursorSpeed, stepDt, reducedMotion, giantFur);
+                StepToyLocked(_screenScratch[i], dipW, dipH, screenBodies, cleanCursor, cursorSpeed, stepDt, reducedMotion, walrusCoat);
 
             if (!reducedMotion && _screenScratch.Count > 1)
             {
                 foreach (var rt in _screenScratch)
-                    if (rt.Kind == ToyKind.Snowball) StepBallPlay(_screenScratch, rt);
+                    {
+                    if (rt.Kind == ToyKind.YarnBall) StepBallPlay(_screenScratch, rt);
+                    else if (rt.Kind == ToyKind.CurlingStone) StepStoneKnock(_screenScratch, rt);
+                }
             }
-            StepGiantPairsLocked(_screenScratch, stepDt, reducedMotion);
+            StepFishCatchLocked(_screenScratch, stepDt, reducedMotion);
         }
         _screenScratch.Clear();
     }
@@ -640,15 +640,15 @@ public sealed class ToyEngine
 
             switch (rt.Kind)
             {
-                case ToyKind.Tree:
-                    rt.BaubleVelocity = Math.Clamp(rt.BaubleVelocity + ((_interactionCounter & 1) == 0 ? 7.5f : -7.5f), -12f, 12f);
+                case ToyKind.Chimes:
+                    rt.ChimeVelocity = Math.Clamp(rt.ChimeVelocity + ((_interactionCounter & 1) == 0 ? 7.5f : -7.5f), -12f, 12f);
                     rt.SquashX = 1.04f;
                     rt.SquashY = 0.96f;
                     SpawnSparkleBurst(rt, rt.X, rt.BaseY - rt.ScaledHeight * 0.56f, 6);
                     EnqueueCueLocked((_interactionCounter & 1) == 0 ? ToyAudioCue.Ding : ToyAudioCue.Chime);
                     break;
 
-                case ToyKind.Cabin:
+                case ToyKind.Stove:
                     placed.IsLit = !placed.IsLit;
                     rt.IsLit = placed.IsLit;
                     EnqueueCueLocked(placed.IsLit ? ToyAudioCue.FireStart : ToyAudioCue.FireStop);
@@ -657,7 +657,7 @@ public sealed class ToyEngine
                     changed = true;
                     break;
 
-                case ToyKind.Lantern:
+                case ToyKind.AuroraJar:
                     placed.IsLit = !placed.IsLit;
                     rt.IsLit = placed.IsLit;
                     rt.SquashX = 1.06f;
@@ -670,72 +670,66 @@ public sealed class ToyEngine
                     changed = true;
                     break;
 
-                case ToyKind.Feeder:
-                    rt.BaubleVelocity = ((_interactionCounter & 1) == 0 ? 4.2f : -4.2f);
-                    EnqueueCueLocked(ToyAudioCue.Tink);
-                    if (rt.RobinState == RobinState.Hidden)
+                case ToyKind.Seal:
+                    if (rt.SealState is SealState.Hidden or SealState.Sinking)
                     {
-                        rt.RobinState = RobinState.FlyIn;
-                        rt.RobinStateTimer = 1.6f;
-                        var side = (_interactionCounter & 1) == 0 ? -1f : 1f;
-                        rt.RobinX = rt.X + side * 200f;
-                        rt.RobinY = MathF.Max(20f, rt.BaseY - 190f);
-                        rt.RobinFacing = -side;
-                    }
-                    else if (rt.RobinState is RobinState.Perch or RobinState.Peck)
-                    {
-                        rt.RobinState = RobinState.Chirp;
-                        rt.RobinStateTimer = 1.2f;
-                        rt.RobinChirpTimer = 1.0f;
-                        EnqueueCueLocked(ToyAudioCue.Chirp);
-                    }
-                    break;
-
-                case ToyKind.Fox:
-                    rt.SquashX = 1.15f;
-                    rt.SquashY = 0.87f;
-                    if (_interactionCounter % 3 == 0)
-                    {
-                        rt.FoxState = FoxState.Slip;
-                        rt.FoxStateTimer = 0.85f;
-                        rt.VelocityX = rt.Facing * 175f;
-                        EnqueueCueLocked(ToyAudioCue.Swoosh);
+                        rt.SealState = SealState.Rising;
+                        rt.SealStateTimer = 0.7f;
+                        EnqueueCueLocked(ToyAudioCue.Plop);
                     }
                     else
                     {
-                        rt.FoxState = FoxState.Hop;
-                        rt.FoxStateTimer = 0.72f;
-                        rt.VelocityY = -210f;
-                        EnqueueCueLocked(ToyAudioCue.Crunch);
+                        rt.SealState = SealState.Bark;
+                        rt.SealStateTimer = 1.1f;
+                        EnqueueCueLocked(ToyAudioCue.Hoo);
                     }
                     break;
 
-                case ToyKind.Sled:
+                case ToyKind.Hedgehog:
+                    rt.SquashX = 1.12f;
+                    rt.SquashY = 0.89f;
+                    if (rt.HedgehogState == HedgehogState.Roll)
+                    {
+                        rt.HedgehogState = HedgehogState.Hop;
+                        rt.HedgehogStateTimer = 0.72f;
+                        rt.VelocityY = -200f;
+                        EnqueueCueLocked(ToyAudioCue.Pop);
+                    }
+                    else
+                    {
+                        rt.Facing = MathF.Abs(point.X - rt.X) > 4f ? (point.X < rt.X ? 1f : -1f) : rt.Facing;
+                        rt.HedgehogState = HedgehogState.Roll;
+                        rt.HedgehogStateTimer = 1.1f;
+                        rt.VelocityX = rt.Facing * 230f;
+                        EnqueueCueLocked(ToyAudioCue.Swoosh);
+                    }
+                    break;
+
+                case ToyKind.CurlingStone:
                 {
                     var pushDir = MathF.Abs(point.X - rt.X) > 4f
                         ? (point.X < rt.X ? 1f : -1f)
                         : rt.Facing;
                     rt.Facing = pushDir;
                     rt.VelocityX = Math.Clamp(rt.VelocityX + pushDir * 280f, -420f, 420f);
-                    rt.TiltAngle = -pushDir * 0.14f;
                     rt.SquashX = 1.08f;
                     rt.SquashY = 0.93f;
                     EnqueueCueLocked(ToyAudioCue.Swoosh);
                     break;
                 }
 
-                case ToyKind.SkyTram:
-                    rt.CableSwayVel = Math.Clamp(rt.CableSwayVel + ((_interactionCounter & 1) == 0 ? 1.8f : -1.8f), -3.5f, 3.5f);
-                    rt.SquashY = 0.94f;
-                    rt.SquashX = 1.06f;
-                    if (rt.BellCooldown <= 0f)
+                case ToyKind.Balloon:
+                    rt.Burner = 1f;
+                    rt.LiftVelocity = MathF.Max(rt.LiftVelocity - 85f, -140f);
+                    rt.SwayVelocity = Math.Clamp(rt.SwayVelocity + ((_interactionCounter & 1) == 0 ? 0.5f : -0.5f), -1.2f, 1.2f);
+                    if (rt.PuffCooldown <= 0f)
                     {
-                        EnqueueCueLocked(ToyAudioCue.Bells);
-                        rt.BellCooldown = 0.45f;
+                        EnqueueCueLocked(ToyAudioCue.Swoosh);
+                        rt.PuffCooldown = 0.45f;
                     }
                     break;
 
-                case ToyKind.Snowball:
+                case ToyKind.YarnBall:
                 {
                     var pushDir = MathF.Abs(point.X - rt.X) > 2f
                         ? (point.X < rt.X ? 1f : -1f)
@@ -743,12 +737,12 @@ public sealed class ToyEngine
                     rt.VelocityX = Math.Clamp(rt.VelocityX + pushDir * 260f, -380f, 380f);
                     rt.SquashX = 1.12f;
                     rt.SquashY = 0.89f;
-                    EnqueueCueLocked((_interactionCounter & 1) == 0 ? ToyAudioCue.Crunch : ToyAudioCue.Pop);
+                    EnqueueCueLocked((_interactionCounter & 1) == 0 ? ToyAudioCue.Plop : ToyAudioCue.Pop);
                     break;
                 }
 
-                case ToyKind.Snowman:
-                    placed.StyleVariant = (placed.StyleVariant + 1) % PlacedToy.SnowmanVariantCount;
+                case ToyKind.SnowOwl:
+                    placed.StyleVariant = (placed.StyleVariant + 1) % PlacedToy.SnowOwlVariantCount;
                     rt.StyleVariant = placed.StyleVariant;
                     rt.SquashX = 1.18f;
                     rt.SquashY = 0.84f;
@@ -759,34 +753,33 @@ public sealed class ToyEngine
                     changed = true;
                     break;
 
-                case ToyKind.FrostCat:
-                    rt.VelocityY = -195f;
-                    rt.EarPerk = 1f;
-                    rt.SquashX = 1.14f;
-                    rt.SquashY = 0.86f;
-                    EnqueueCueLocked(ToyAudioCue.Hoo);
+                case ToyKind.PaperCrane:
+                    rt.VelocityY = -230f;
+                    rt.FlapStrength = 1f;
+                    rt.Alertness = 1f;
+                    EnqueueCueLocked(ToyAudioCue.Swoosh);
                     break;
 
-                case ToyKind.Giant:
-                case ToyKind.GiantPal:
+                case ToyKind.Walrus:
+                case ToyKind.Puffin:
                 {
-                    var partner = FindGiantPartnerLocked(rt);
-                    if (partner is not null && !rt.InFlight && !partner.InFlight && !partner.IsDragging && !rt.HasActiveSnowball && rt.GiantState != GiantState.Toss &&
+                    var partner = FindCatchPartnerLocked(rt);
+                    if (partner is not null && !rt.InFlight && !partner.InFlight && !partner.IsDragging && !rt.HasActiveFish && rt.PairState != PairState.Toss &&
                         MathF.Abs(partner.X - rt.X) >= 80f)
                     {
-                        StartSnowballTossLocked(rt, partner);
+                        StartFishTossLocked(rt, partner);
                     }
                     else if ((_interactionCounter & 1) == 0)
                     {
-                        rt.GiantState = GiantState.Wave;
-                        rt.GiantStateTimer = 1.8f;
+                        rt.PairState = PairState.Wave;
+                        rt.PairStateTimer = 1.8f;
                         rt.WavePhase = 0f;
                         EnqueueCueLocked(ToyAudioCue.Hoo);
                     }
                     else
                     {
-                        rt.GiantState = GiantState.Hop;
-                        rt.GiantStateTimer = 0.7f;
+                        rt.PairState = PairState.Hop;
+                        rt.PairStateTimer = 0.7f;
                         rt.VelocityY = -205f;
                         rt.SquashX = 1.15f;
                         rt.SquashY = 0.86f;
@@ -857,17 +850,15 @@ public sealed class ToyEngine
             placed.AnchorBodyId = null;
             rt.AnchorBodyId = null;
 
-            if (rt.Kind == ToyKind.SkyTram)
+            if (rt.Kind == ToyKind.Balloon)
             {
-                var minY = dipH * CableMinNormY;
-                var maxY = dipH * CableMaxNormY;
-                rt.WireStartX = MathF.Min(48f, dipW * 0.1f);
-                rt.WireEndX = MathF.Max(rt.WireStartX + 40f, dipW - rt.WireStartX);
-                var sag = ComputeWireSagAt(rt.WireStartX, rt.WireEndX, targetX);
-                var wireY = Math.Clamp(targetY - rt.ScaledHeight - sag, minY, MathF.Max(minY + 1f, maxY));
-                placed.NormalizedY = Math.Clamp(wireY / dipH, CableMinNormY, CableMaxNormY);
-                rt.WireY = wireY;
-                rt.BaseY = wireY + sag + rt.ScaledHeight;
+                var minY = dipH * FloatMinNormY;
+                var maxY = dipH * FloatMaxNormY;
+                var topY = Math.Clamp(targetY - rt.ScaledHeight, minY, MathF.Max(minY + 1f, maxY));
+                placed.NormalizedY = Math.Clamp(topY / dipH, FloatMinNormY, FloatMaxNormY);
+                rt.FloatY = topY;
+                rt.Lift = rt.LiftVelocity = 0f;
+                rt.BaseY = topY + rt.ScaledHeight;
                 rt.Y = rt.BaseY;
             }
             else
@@ -923,12 +914,12 @@ public sealed class ToyEngine
                     StartFlight(rt, placed, _dragVelocity);
                     return true;
                 }
-                if (rt.Kind != ToyKind.SkyTram && _lastScreenSizes.TryGetValue(rt.ScreenId, out var size))
+                if (rt.Kind != ToyKind.Balloon && _lastScreenSizes.TryGetValue(rt.ScreenId, out var size))
                 {
                     var bodies = GetBodiesForScreenLocked(rt.ScreenId, size.Width, size.Height);
                     var groundY = ResolveGroundY(bodies, rt.X, size.Height);
 
-                    if (groundY - rt.BaseY <= SnowmanDragSnapDip)
+                    if (groundY - rt.BaseY <= DragSnapDip)
                     {
                         placed.NormalizedY = 1.0;
                         placed.AnchorBodyId = null;
@@ -939,7 +930,7 @@ public sealed class ToyEngine
                     {
                         // Check if resting near a window top edge for anchoring.
                         long? bestBody = null;
-                        var bestDist = SnowmanDragSnapDip;
+                        var bestDist = DragSnapDip;
                         var bestY = rt.BaseY;
                         for (var i = 0; i < bodies.Count; i++)
                         {
@@ -981,16 +972,8 @@ public sealed class ToyEngine
         return true;
     }
 
-    internal static float ComputeWireSagAt(float wireStartX, float wireEndX, float x)
-    {
-        var span = MathF.Max(1f, wireEndX - wireStartX);
-        var t = Math.Clamp((x - wireStartX) / span, 0f, 1f);
-        var maxSag = MathF.Min(26f, span * 0.022f);
-        return MathF.Sin(t * MathF.PI) * maxSag;
-    }
-
-    private static bool CanFlick(ToyKind kind) => kind is ToyKind.Sled or ToyKind.Snowball or
-        ToyKind.Fox or ToyKind.FrostCat or ToyKind.Snowman or ToyKind.Giant or ToyKind.GiantPal;
+    private static bool CanFlick(ToyKind kind) => kind is ToyKind.CurlingStone or ToyKind.YarnBall or
+        ToyKind.Hedgehog or ToyKind.PaperCrane or ToyKind.SnowOwl or ToyKind.Walrus or ToyKind.Puffin;
 
     private void StartFlight(RuntimeToy rt, PlacedToy placed, Vector2 velocity)
     {
@@ -1010,25 +993,28 @@ public sealed class ToyEngine
             rt.BaseY = ground;
             rt.HopOffset = rt.Y - ground;
         }
-        if (rt.Kind == ToyKind.Fox)
+        if (rt.Kind == ToyKind.Hedgehog)
         {
-            rt.FoxState = FoxState.Idle;
-            rt.FoxStateTimer = 1.25f;
+            rt.HedgehogState = HedgehogState.Roll;
+            rt.HedgehogStateTimer = 0.4f;
         }
-        if (rt.Kind is ToyKind.Giant or ToyKind.GiantPal)
+        if (rt.Kind is ToyKind.Walrus or ToyKind.Puffin)
         {
             rt.IsBlinking = false;
-            rt.GiantState = GiantState.Wave;
-            rt.GiantStateTimer = 1.4f;
+            rt.PairState = PairState.Wave;
+            rt.PairStateTimer = 1.4f;
         }
-        rt.EarPerk = 1f;
+        rt.Alertness = 1f;
+        rt.FlapStrength = 1f;
         EnqueueCueLocked(ToyAudioCue.Swoosh);
     }
 
     private void StepFlight(RuntimeToy rt, float width, float height, IReadOnlyList<Body> bodies,
         float dt, bool reducedMotion)
     {
-        const float gravity = 1270f;
+        // Folded paper catches the air, so the crane sinks far more slowly than it climbs.
+        var floats = rt.Kind == ToyKind.PaperCrane;
+        var gravity = floats && rt.VelocityY > 0f ? 420f : 1270f;
         rt.FlightAge += dt;
         var half = MathF.Min(width * 0.5f, rt.ScaledWidth * 0.5f + 4f);
         var previousX = rt.X;
@@ -1036,8 +1022,11 @@ public sealed class ToyEngine
         rt.X = Math.Clamp(nextX, half, MathF.Max(half, width - half));
         if (rt.X != nextX) rt.VelocityX *= -0.48f;
         if (MathF.Abs(rt.VelocityX) > 10f) rt.Facing = MathF.Sign(rt.VelocityX);
-        if (rt.Kind == ToyKind.Snowball)
+        if (rt.Kind == ToyKind.YarnBall)
             rt.AnimPhase += (rt.X - previousX) / MathF.Max(8f, half - 4f);
+        if (rt.Kind == ToyKind.Hedgehog)
+            rt.RollAngle += (rt.X - previousX) / (22f * rt.Scale);
+        if (floats) StepFlap(rt, dt, reducedMotion);
 
         rt.BaseY = ResolveGroundY(bodies, rt.X, height);
         var ceiling = MathF.Min(rt.ScaledHeight + 2f, rt.BaseY);
@@ -1049,13 +1038,13 @@ public sealed class ToyEngine
             rt.VelocityY = MathF.Abs(rt.VelocityY) * 0.30f;
         }
 
-        var glides = rt.Kind is ToyKind.Snowball or ToyKind.Sled;
+        var glides = rt.Kind is ToyKind.YarnBall or ToyKind.CurlingStone;
         if (rt.Y >= rt.BaseY)
         {
             rt.Y = rt.BaseY;
-            if (rt.VelocityY > 155f && !reducedMotion && ceiling < rt.BaseY)
+            if (rt.VelocityY > 155f && !floats && !reducedMotion && ceiling < rt.BaseY)
             {
-                rt.VelocityY *= rt.Kind == ToyKind.Snowball ? -0.46f : -0.31f;
+                rt.VelocityY *= rt.Kind == ToyKind.YarnBall ? -0.46f : -0.31f;
                 rt.VelocityX *= glides ? 0.90f : 0.63f;
                 rt.SquashX = 1.12f;
                 rt.SquashY = 0.89f;
@@ -1084,7 +1073,7 @@ public sealed class ToyEngine
         }
     }
 
-    // Snowballs can ring a tree, start a sled or make a companion jump.
+    // A yarn ball can ring the chimes, start a curling stone or make a companion jump.
     // The speed threshold and cooldown keep overlaps from retriggering indefinitely.
     private void StepBallPlay(List<RuntimeToy> toys, RuntimeToy ball)
     {
@@ -1094,7 +1083,7 @@ public sealed class ToyEngine
         for (var i = toys.Count - 1; i >= 0; i--)
         {
             var other = toys[i];
-            if (other.IsDragging || other.InFlight || other.Kind is ToyKind.Snowball or ToyKind.SkyTram) continue;
+            if (other.IsDragging || other.InFlight || other.Kind is ToyKind.YarnBall or ToyKind.Balloon) continue;
             var dx = other.X - cx;
             if (dx * ball.VelocityX <= 0f) continue;
             var dy = other.Y - other.ScaledHeight * 0.5f - cy;
@@ -1108,15 +1097,16 @@ public sealed class ToyEngine
             SpawnSparkleBurst(other, cx, cy, 5);
             switch (other.Kind)
             {
-                case ToyKind.Tree:
-                    other.BaubleVelocity = MathF.CopySign(8f, speed);
+                case ToyKind.Chimes:
+                    other.ChimeVelocity = MathF.CopySign(8f, speed);
                     EnqueueCueLocked(ToyAudioCue.Chime);
                     break;
-                case ToyKind.Feeder:
-                    other.BaubleVelocity = MathF.CopySign(4f, speed);
-                    EnqueueCueLocked(ToyAudioCue.Chirp);
+                case ToyKind.Seal:
+                    other.SealState = SealState.Rising;
+                    other.SealStateTimer = 0.7f;
+                    EnqueueCueLocked(ToyAudioCue.Hoo);
                     break;
-                case ToyKind.Sled:
+                case ToyKind.CurlingStone:
                     other.Facing = MathF.Sign(speed);
                     other.VelocityX = Math.Clamp(other.VelocityX + speed * 0.85f, -420f, 420f);
                     EnqueueCueLocked(ToyAudioCue.Swoosh);
@@ -1125,11 +1115,34 @@ public sealed class ToyEngine
                     if (CanFlick(other.Kind))
                     {
                         other.VelocityY = -180f;
-                        other.EarPerk = 1f;
+                        other.Alertness = 1f;
+                        other.FlapStrength = 1f;
                     }
                     EnqueueCueLocked(ToyAudioCue.Pop);
                     break;
             }
+            return;
+        }
+    }
+
+    // Curling's one real rule: a gliding stone hands its speed to the stone it hits.
+    private void StepStoneKnock(List<RuntimeToy> toys, RuntimeToy stone)
+    {
+        if (stone.IsDragging || stone.InFlight || stone.ImpactCooldown > 0f || MathF.Abs(stone.VelocityX) < 40f) return;
+        for (var i = 0; i < toys.Count; i++)
+        {
+            var other = toys[i];
+            if (other.Id == stone.Id || other.Kind != ToyKind.CurlingStone || other.IsDragging || other.InFlight) continue;
+            var dx = other.X - stone.X;
+            if (dx * stone.VelocityX <= 0f || MathF.Abs(other.Y - stone.Y) > 20f) continue;
+            if (MathF.Abs(dx) > (other.ScaledWidth + stone.ScaledWidth) * 0.48f) continue;
+            if (MathF.Abs(other.VelocityX) >= MathF.Abs(stone.VelocityX) && other.VelocityX * stone.VelocityX > 0f) continue;
+            other.VelocityX = Math.Clamp(other.VelocityX + stone.VelocityX * 0.88f, -420f, 420f);
+            other.Facing = MathF.Sign(stone.VelocityX);
+            stone.VelocityX *= 0.08f;
+            stone.ImpactCooldown = other.ImpactCooldown = 0.3f;
+            SpawnSparkleBurst(other, (stone.X + other.X) * 0.5f, stone.Y - stone.ScaledHeight * 0.4f, 3);
+            EnqueueCueLocked(ToyAudioCue.Tink);
             return;
         }
     }
@@ -1143,11 +1156,11 @@ public sealed class ToyEngine
         float cursorSpeed,
         float dt,
         bool reducedMotion,
-        GiantFurStyle giantFur)
+        WalrusCoatStyle walrusCoat)
     {
         rt.Age += dt;
         rt.AnimPhase += dt * (reducedMotion ? 0.35f : 1f);
-        rt.BellCooldown = MathF.Max(0f, rt.BellCooldown - dt);
+        rt.PuffCooldown = MathF.Max(0f, rt.PuffCooldown - dt);
 
         // Relax squash/stretch & tilt exponentially (dt-independent).
         var relax = MathF.Exp(-11f * dt);
@@ -1166,7 +1179,7 @@ public sealed class ToyEngine
         }
 
         var groundY = ResolveGroundY(bodies, rt.X, dipH);
-        if (rt.Kind != ToyKind.SkyTram)
+        if (rt.Kind != ToyKind.Balloon)
         {
             if (rt.AnchorBodyId.HasValue)
             {
@@ -1196,39 +1209,39 @@ public sealed class ToyEngine
 
         switch (rt.Kind)
         {
-            case ToyKind.Tree:
-                StepTree(rt, dt, reducedMotion);
+            case ToyKind.Chimes:
+                StepChimes(rt, dt, reducedMotion);
                 break;
-            case ToyKind.Cabin:
-                StepCabin(rt, dt, reducedMotion);
+            case ToyKind.Stove:
+                StepStove(rt, dt, reducedMotion);
                 break;
-            case ToyKind.Lantern:
-                StepLantern(rt, dt);
+            case ToyKind.AuroraJar:
+                StepAuroraJar(rt, dt);
                 break;
-            case ToyKind.Feeder:
-                StepFeeder(rt, dt, reducedMotion);
+            case ToyKind.Seal:
+                StepSeal(rt, dt, reducedMotion);
                 break;
-            case ToyKind.Fox:
-                StepFox(rt, dipW, cursor, cursorSpeed, dt, reducedMotion);
+            case ToyKind.Hedgehog:
+                StepHedgehog(rt, dipW, cursor, cursorSpeed, dt, reducedMotion);
                 break;
-            case ToyKind.Sled:
-                StepSled(rt, dipW, dt);
+            case ToyKind.CurlingStone:
+                StepCurlingStone(rt, dipW, dt, reducedMotion);
                 break;
-            case ToyKind.SkyTram:
-                StepSkyTram(rt, dipW, dipH, dt, reducedMotion);
+            case ToyKind.Balloon:
+                StepBalloon(rt, dipW, dipH, dt, reducedMotion);
                 break;
-            case ToyKind.Snowball:
-                StepSnowball(rt, dipW, dt);
+            case ToyKind.YarnBall:
+                StepYarnBall(rt, dipW, dt);
                 break;
-            case ToyKind.Snowman:
+            case ToyKind.SnowOwl:
                 StepHopGravity(rt, dt);
                 break;
-            case ToyKind.FrostCat:
-                StepFrostCat(rt, cursor, dt, reducedMotion);
+            case ToyKind.PaperCrane:
+                StepPaperCrane(rt, cursor, dt, reducedMotion);
                 break;
-            case ToyKind.Giant:
-            case ToyKind.GiantPal:
-                StepGiant(rt, dipW, dt, reducedMotion, giantFur);
+            case ToyKind.Walrus:
+            case ToyKind.Puffin:
+                StepPair(rt, dipW, dt, reducedMotion, walrusCoat);
                 break;
         }
 
@@ -1245,23 +1258,23 @@ public sealed class ToyEngine
         rt.Y = SanitizeFinite(rt.Y, dipH);
         rt.VelocityX = SanitizeFinite(rt.VelocityX, 0f);
         rt.VelocityY = SanitizeFinite(rt.VelocityY, 0f);
-        rt.BaubleSwing = SanitizeFinite(rt.BaubleSwing, 0f);
-        rt.CableSway = SanitizeFinite(rt.CableSway, 0f);
+        rt.ChimeSwing = SanitizeFinite(rt.ChimeSwing, 0f);
+        rt.Sway = SanitizeFinite(rt.Sway, 0f);
     }
 
-    private static void StepTree(RuntimeToy rt, float dt, bool reducedMotion)
+    private static void StepChimes(RuntimeToy rt, float dt, bool reducedMotion)
     {
-        // Damped harmonic spring for ringing baubles.
+        // Damped spring for the hanging icicles.
         var stiffness = 42f;
         var damping = 3.2f;
-        var accel = -stiffness * rt.BaubleSwing - damping * rt.BaubleVelocity;
-        rt.BaubleVelocity += accel * dt;
-        rt.BaubleSwing = Math.Clamp(rt.BaubleSwing + rt.BaubleVelocity * dt, -1.2f, 1.2f);
-        if (!reducedMotion && MathF.Abs(rt.BaubleSwing) < 0.002f && MathF.Abs(rt.BaubleVelocity) < 0.01f)
-            rt.BaubleSwing = MathF.Sin(rt.Age * 1.1f) * 0.025f;
+        var accel = -stiffness * rt.ChimeSwing - damping * rt.ChimeVelocity;
+        rt.ChimeVelocity += accel * dt;
+        rt.ChimeSwing = Math.Clamp(rt.ChimeSwing + rt.ChimeVelocity * dt, -1.2f, 1.2f);
+        if (!reducedMotion && MathF.Abs(rt.ChimeSwing) < 0.002f && MathF.Abs(rt.ChimeVelocity) < 0.01f)
+            rt.ChimeSwing = MathF.Sin(rt.Age * 1.1f) * 0.025f;
     }
 
-    private void StepCabin(RuntimeToy rt, float dt, bool reducedMotion)
+    private void StepStove(RuntimeToy rt, float dt, bool reducedMotion)
     {
         var targetGlow = rt.IsLit ? 1f : 0f;
         rt.WarmGlow += (targetGlow - rt.WarmGlow) * (1f - MathF.Exp(-4f * dt));
@@ -1272,16 +1285,16 @@ public sealed class ToyEngine
                 ? 0.8f
                 : 0.78f + 0.14f * MathF.Sin(rt.Age * 4.3f) + 0.08f * MathF.Sin(rt.Age * 9.1f + 1.4f);
 
-            rt.SmokeEmitTimer -= dt;
-            if (rt.SmokeEmitTimer <= 0f)
+            rt.SteamEmitTimer -= dt;
+            if (rt.SteamEmitTimer <= 0f)
             {
-                rt.SmokeEmitTimer = reducedMotion ? 1.1f : 0.42f + NextRandom01() * 0.22f;
-                var chimneyX = rt.X + rt.ScaledWidth * 0.28f;
-                var chimneyY = rt.BaseY - rt.ScaledHeight * 0.94f;
-                PushSmokePuff(rt, new SmokePuff(
-                    chimneyX,
-                    chimneyY,
-                    5.5f * rt.Scale,
+                rt.SteamEmitTimer = reducedMotion ? 1.1f : 0.42f + NextRandom01() * 0.22f;
+                var spoutX = rt.X + rt.ScaledWidth * 0.40f;
+                var spoutY = rt.BaseY - rt.ScaledHeight * 0.80f;
+                PushSteamPuff(rt, new SteamPuff(
+                    spoutX,
+                    spoutY,
+                    4f * rt.Scale,
                     0f,
                     3.6f,
                     12f + NextRandom01() * 16f));
@@ -1294,13 +1307,13 @@ public sealed class ToyEngine
 
         // Advance existing puffs cleanly in-place.
         var write = 0;
-        for (var i = 0; i < rt.SmokeCount; i++)
+        for (var i = 0; i < rt.SteamCount; i++)
         {
-            var p = rt.SmokePuffs[i];
+            var p = rt.SteamPuffs[i];
             var age = p.Age + dt;
             if (age >= p.Lifetime) continue;
             var curl = reducedMotion ? 0f : MathF.Sin(age * 2.1f + i * 0.7f) * 14f;
-            rt.SmokePuffs[write++] = new SmokePuff(
+            rt.SteamPuffs[write++] = new SteamPuff(
                 p.X + (p.DriftX + curl) * dt,
                 p.Y - 24f * dt,
                 p.Radius + 4.4f * dt,
@@ -1308,108 +1321,53 @@ public sealed class ToyEngine
                 p.Lifetime,
                 p.DriftX);
         }
-        rt.SmokeCount = write;
+        rt.SteamCount = write;
     }
 
-    private static void StepLantern(RuntimeToy rt, float dt)
+    private static void StepAuroraJar(RuntimeToy rt, float dt)
     {
         var target = rt.IsLit ? 1f : 0f;
         rt.WarmGlow += (target - rt.WarmGlow) * (1f - MathF.Exp(-7f * dt));
     }
 
-    private void StepFeeder(RuntimeToy rt, float dt, bool reducedMotion)
+    private void StepSeal(RuntimeToy rt, float dt, bool reducedMotion)
     {
-        // Slight sway if clicked.
-        var accel = -38f * rt.BaubleSwing - 4.2f * rt.BaubleVelocity;
-        rt.BaubleVelocity += accel * dt;
-        rt.BaubleSwing = Math.Clamp(rt.BaubleSwing + rt.BaubleVelocity * dt, -0.8f, 0.8f);
+        rt.SealStateTimer -= dt;
+        var up = rt.SealState is SealState.Rising or SealState.Peek or SealState.Bark;
+        rt.SealRise += ((up ? 1f : 0f) - rt.SealRise) * (1f - MathF.Exp((up ? -7f : -4.5f) * dt));
 
-        var perchX = rt.X + rt.RobinFacing * 11f * rt.Scale;
-        var perchY = rt.BaseY - 46f * rt.Scale;
-        rt.RobinStateTimer -= dt;
-        rt.RobinChirpTimer = MathF.Max(0f, rt.RobinChirpTimer - dt);
-
-        switch (rt.RobinState)
+        rt.BlinkTimer -= dt;
+        if (rt.BlinkTimer <= 0f)
         {
-            case RobinState.Hidden:
-                if (rt.RobinStateTimer <= 0f)
-                {
-                    rt.RobinState = RobinState.FlyIn;
-                    rt.RobinStateTimer = 1.6f;
-                    var fromLeft = (NextRandom() & 1) == 0;
-                    rt.RobinFacing = fromLeft ? 1f : -1f;
-                    rt.RobinX = rt.X + (fromLeft ? -210f : 210f);
-                    rt.RobinY = MathF.Max(24f, rt.BaseY - 190f);
-                }
-                break;
+            rt.IsBlinking = !rt.IsBlinking && !reducedMotion;
+            rt.BlinkTimer = rt.IsBlinking ? 0.14f : 2.4f + NextRandom01() * 2.6f;
+        }
 
-            case RobinState.FlyIn:
-            {
-                var targetX = rt.X + rt.RobinFacing * 11f * rt.Scale;
-                var ease = 1f - MathF.Exp(-3.4f * dt);
-                rt.RobinX += (targetX - rt.RobinX) * ease;
-                rt.RobinY += (perchY - rt.RobinY) * ease;
-                rt.RobinWingPhase += dt * (reducedMotion ? 6f : 24f);
-                if (MathF.Abs(rt.RobinX - targetX) < 3f && MathF.Abs(rt.RobinY - perchY) < 3f || rt.RobinStateTimer <= 0f)
-                {
-                    rt.RobinX = targetX;
-                    rt.RobinY = perchY;
-                    rt.RobinState = RobinState.Perch;
-                    rt.RobinStateTimer = 1.4f + NextRandom01() * 1.4f;
-                }
+        if (rt.SealStateTimer > 0f) return;
+        switch (rt.SealState)
+        {
+            case SealState.Hidden:
+                rt.SealState = SealState.Rising;
+                rt.SealStateTimer = 0.7f;
+                EnqueueCueLocked(ToyAudioCue.Plop);
                 break;
-            }
-
-            case RobinState.Perch:
-                rt.RobinX = perchX;
-                rt.RobinY = perchY;
-                rt.RobinPeckPhase = 0f;
-                if (rt.RobinStateTimer <= 0f)
-                {
-                    rt.RobinState = RobinState.Peck;
-                    rt.RobinStateTimer = 1.6f + NextRandom01() * 1.5f;
-                }
+            case SealState.Rising:
+            case SealState.Bark:
+                rt.SealState = SealState.Peek;
+                rt.SealStateTimer = 2.6f + NextRandom01() * 3f;
                 break;
-
-            case RobinState.Peck:
-                rt.RobinX = perchX;
-                rt.RobinY = perchY;
-                rt.RobinPeckPhase += dt * (reducedMotion ? 2f : 9f);
-                if (rt.RobinStateTimer <= 0f)
-                {
-                    rt.RobinState = RobinState.Chirp;
-                    rt.RobinStateTimer = 1.1f + NextRandom01() * 0.6f;
-                    rt.RobinChirpTimer = 1.0f;
-                    EnqueueCueLocked(ToyAudioCue.Chirp);
-                }
+            case SealState.Peek:
+                rt.SealState = SealState.Sinking;
+                rt.SealStateTimer = 0.9f;
                 break;
-
-            case RobinState.Chirp:
-                rt.RobinX = perchX;
-                rt.RobinY = perchY;
-                rt.RobinPeckPhase = 0f;
-                if (rt.RobinStateTimer <= 0f)
-                {
-                    rt.RobinState = RobinState.FlyOut;
-                    rt.RobinStateTimer = 1.9f;
-                    rt.RobinFacing = (NextRandom() & 1) == 0 ? 1f : -1f;
-                }
-                break;
-
-            case RobinState.FlyOut:
-                rt.RobinX += rt.RobinFacing * 145f * dt;
-                rt.RobinY -= 92f * dt;
-                rt.RobinWingPhase += dt * (reducedMotion ? 6f : 26f);
-                if (rt.RobinStateTimer <= 0f)
-                {
-                    rt.RobinState = RobinState.Hidden;
-                    rt.RobinStateTimer = 4.5f + NextRandom01() * 4.5f;
-                }
+            default:
+                rt.SealState = SealState.Hidden;
+                rt.SealStateTimer = 6f + NextRandom01() * 7f;
                 break;
         }
     }
 
-    private void StepFox(
+    private void StepHedgehog(
         RuntimeToy rt,
         float dipW,
         Vector2? cursor,
@@ -1421,93 +1379,97 @@ public sealed class ToyEngine
         var minX = halfW + 8f;
         var maxX = MathF.Max(minX + 1f, dipW - halfW - 8f);
 
-        // Cursor proximity startled trigger (zips close to the fox!).
-        if (cursor.HasValue && rt.FoxState != FoxState.Startled && !reducedMotion)
+        var rolledUp = rt.HedgehogState is HedgehogState.Curl or HedgehogState.Roll;
+        if (cursor.HasValue)
         {
             var dx = cursor.Value.X - rt.X;
             var dy = cursor.Value.Y - (rt.BaseY - rt.ScaledHeight * 0.45f);
             var distSq = dx * dx + dy * dy;
-            var near = distSq < 180f * 180f;
-            rt.EarPerk += ((near ? 1f : 0f) - rt.EarPerk) * (1f - MathF.Exp(-8f * dt));
+            rt.Alertness += ((distSq < 180f * 180f ? 1f : 0f) - rt.Alertness) * (1f - MathF.Exp(-8f * dt));
 
-            if (distSq < 130f * 130f && cursorSpeed > 260f)
+            // A pointer rushing past makes it curl up on the spot, then roll clear.
+            if (!rolledUp && !reducedMotion && distSq < 130f * 130f && cursorSpeed > 260f)
             {
-                rt.FoxState = FoxState.Startled;
-                rt.FoxStateTimer = 0.95f;
+                rt.HedgehogState = HedgehogState.Curl;
+                rt.HedgehogStateTimer = 1.2f;
                 rt.Facing = dx >= 0f ? -1f : 1f;
-                rt.VelocityX = rt.Facing * 235f;
-                rt.VelocityY = -185f;
+                rt.VelocityX = 0f;
                 rt.SquashX = 0.9f;
-                rt.SquashY = 1.15f;
-                EnqueueCueLocked(ToyAudioCue.Crunch);
+                rt.SquashY = 1.12f;
+                EnqueueCueLocked(ToyAudioCue.Pop);
             }
         }
-        else if (!cursor.HasValue)
+        else
         {
-            rt.EarPerk *= MathF.Exp(-5f * dt);
+            rt.Alertness *= MathF.Exp(-5f * dt);
         }
 
-        // Advance fading pawprints.
+        // Advance fading footprints.
         var write = 0;
-        for (var i = 0; i < rt.PawPrintCount; i++)
+        for (var i = 0; i < rt.TinyPrintCount; i++)
         {
-            var p = rt.PawPrints[i];
+            var p = rt.TinyPrints[i];
             var age = p.Age + dt;
             if (age >= p.Lifetime) continue;
-            rt.PawPrints[write++] = p with { Age = age };
+            rt.TinyPrints[write++] = p with { Age = age };
         }
-        rt.PawPrintCount = write;
+        rt.TinyPrintCount = write;
 
-        rt.FoxStateTimer -= dt;
+        rt.HedgehogStateTimer -= dt;
         var targetVx = 0f;
-        switch (rt.FoxState)
+        switch (rt.HedgehogState)
         {
-            case FoxState.Enter:
-                targetVx = rt.Facing * (reducedMotion ? 22f : 56f);
-                if (rt.FoxStateTimer <= 0f) PickNextFoxState(rt);
+            case HedgehogState.Enter:
+                targetVx = rt.Facing * (reducedMotion ? 16f : 38f);
+                if (rt.HedgehogStateTimer <= 0f) PickNextHedgehogState(rt);
                 break;
 
-            case FoxState.Idle:
+            case HedgehogState.Idle:
                 targetVx = 0f;
-                if (rt.FoxStateTimer <= 0f) PickNextFoxState(rt);
+                if (rt.HedgehogStateTimer <= 0f) PickNextHedgehogState(rt);
                 break;
 
-            case FoxState.Walk:
-                targetVx = rt.Facing * (reducedMotion ? 18f : 58f);
-                if (rt.FoxStateTimer <= 0f) PickNextFoxState(rt);
+            case HedgehogState.Walk:
+                targetVx = rt.Facing * (reducedMotion ? 14f : 34f);
+                if (rt.HedgehogStateTimer <= 0f) PickNextHedgehogState(rt);
                 break;
 
-            case FoxState.Sit:
-            case FoxState.Sniff:
-                targetVx = 0f;
-                if (rt.FoxStateTimer <= 0f) PickNextFoxState(rt);
+            case HedgehogState.Snooze:
+            case HedgehogState.Sniff:
+                if (rt.HedgehogStateTimer <= 0f) PickNextHedgehogState(rt);
                 break;
 
-            case FoxState.Hop:
-                targetVx = rt.Facing * 68f;
-                if (rt.FoxStateTimer <= 0f && rt.HopOffset >= -0.5f)
-                    PickNextFoxState(rt);
+            case HedgehogState.Hop:
+                targetVx = rt.Facing * 54f;
+                if (rt.HedgehogStateTimer <= 0f && rt.HopOffset >= -0.5f)
+                    PickNextHedgehogState(rt);
                 break;
 
-            case FoxState.Slip:
-                targetVx = 0f;
-                rt.TiltAngle = -rt.Facing * 0.18f;
-                if (rt.FoxStateTimer <= 0f) PickNextFoxState(rt);
-                break;
-
-            case FoxState.Startled:
-                targetVx = rt.Facing * 195f;
-                if (rt.FoxStateTimer <= 0f)
+            case HedgehogState.Curl:
+                if (rt.HedgehogStateTimer <= 0f)
                 {
-                    rt.FoxState = FoxState.Idle;
-                    rt.FoxStateTimer = 1.6f;
+                    rt.HedgehogState = HedgehogState.Roll;
+                    rt.HedgehogStateTimer = 0.9f;
+                    rt.VelocityX = rt.Facing * (reducedMotion ? 60f : 190f);
+                }
+                break;
+
+            case HedgehogState.Roll:
+                if (rt.HedgehogStateTimer <= 0f)
+                {
+                    rt.HedgehogState = HedgehogState.Idle;
+                    rt.HedgehogStateTimer = 1.6f;
                 }
                 break;
         }
 
-        var accelRate = rt.FoxState == FoxState.Slip ? 2.4f : 6.0f;
+        var accelRate = rt.HedgehogState == HedgehogState.Roll ? 1.5f : 6.0f;
         rt.VelocityX += (targetVx - rt.VelocityX) * (1f - MathF.Exp(-accelRate * dt));
         rt.X += rt.VelocityX * dt;
+        if (rt.HedgehogState == HedgehogState.Roll)
+            rt.RollAngle += rt.VelocityX * dt / (22f * rt.Scale);
+        else if (rt.HedgehogState != HedgehogState.Curl)
+            rt.RollAngle = 0f;
 
         if (rt.X <= minX)
         {
@@ -1524,64 +1486,66 @@ public sealed class ToyEngine
 
         StepHopGravity(rt, dt);
 
-        // Emit soft fading pawprints while trotting on the ground.
-        if (MathF.Abs(rt.VelocityX) > 20f && rt.HopOffset >= -2f)
+        // Leave tiny fading footprints while walking.
+        if (rt.HedgehogState != HedgehogState.Roll && MathF.Abs(rt.VelocityX) > 20f && rt.HopOffset >= -2f)
         {
-            rt.PawPrintTimer -= dt;
-            if (rt.PawPrintTimer <= 0f)
+            rt.TinyPrintTimer -= dt;
+            if (rt.TinyPrintTimer <= 0f)
             {
-                rt.PawPrintTimer = rt.FoxState == FoxState.Startled ? 0.12f : 0.28f;
-                PushPawPrint(rt, new PawPrint(rt.X - rt.Facing * 8f * rt.Scale, rt.BaseY - 1f, 0f, 3.8f, rt.Facing < 0f));
+                rt.TinyPrintTimer = 0.24f;
+                PushTinyPrint(rt, new TinyPrint(rt.X - rt.Facing * 8f * rt.Scale, rt.BaseY - 1f, 0f, 3.8f, rt.Facing < 0f));
             }
         }
     }
 
-    private void PickNextFoxState(RuntimeToy rt)
+    private void PickNextHedgehogState(RuntimeToy rt)
     {
         var roll = NextRandom() % 100u;
         if (roll < 36u)
         {
-            rt.FoxState = FoxState.Walk;
-            rt.FoxStateTimer = 2.6f + NextRandom01() * 3.0f;
+            rt.HedgehogState = HedgehogState.Walk;
+            rt.HedgehogStateTimer = 2.6f + NextRandom01() * 3.0f;
             if ((NextRandom() % 3u) == 0u) rt.Facing = -rt.Facing;
         }
         else if (roll < 56u)
         {
-            rt.FoxState = FoxState.Idle;
-            rt.FoxStateTimer = 1.6f + NextRandom01() * 2.0f;
+            rt.HedgehogState = HedgehogState.Idle;
+            rt.HedgehogStateTimer = 1.6f + NextRandom01() * 2.0f;
         }
         else if (roll < 72u)
         {
-            rt.FoxState = FoxState.Sit;
-            rt.FoxStateTimer = 2.2f + NextRandom01() * 2.4f;
+            rt.HedgehogState = HedgehogState.Snooze;
+            rt.HedgehogStateTimer = 2.2f + NextRandom01() * 2.4f;
         }
         else if (roll < 86u)
         {
-            rt.FoxState = FoxState.Sniff;
-            rt.FoxStateTimer = 1.6f + NextRandom01() * 1.4f;
+            rt.HedgehogState = HedgehogState.Sniff;
+            rt.HedgehogStateTimer = 1.6f + NextRandom01() * 1.4f;
         }
         else if (roll < 95u)
         {
-            rt.FoxState = FoxState.Hop;
-            rt.FoxStateTimer = 0.7f;
+            rt.HedgehogState = HedgehogState.Hop;
+            rt.HedgehogStateTimer = 0.7f;
             rt.VelocityY = -175f;
         }
         else
         {
-            rt.FoxState = FoxState.Slip;
-            rt.FoxStateTimer = 0.8f;
-            rt.VelocityX = rt.Facing * 130f;
+            rt.HedgehogState = HedgehogState.Roll;
+            rt.HedgehogStateTimer = 0.9f;
+            rt.VelocityX = rt.Facing * 150f;
         }
     }
 
-    private static void StepSled(RuntimeToy rt, float dipW, float dt)
+    private static void StepCurlingStone(RuntimeToy rt, float dipW, float dt, bool reducedMotion)
     {
         var halfW = rt.ScaledWidth * 0.5f;
         var minX = halfW + 4f;
         var maxX = MathF.Max(minX + 1f, dipW - halfW - 4f);
 
-        rt.VelocityX *= MathF.Exp(-2.15f * dt);
-        if (MathF.Abs(rt.VelocityX) < 1.2f) rt.VelocityX = 0f;
+        // Granite on ice: a long, slow-fading glide with a lazy spin.
+        rt.VelocityX *= MathF.Exp((reducedMotion ? -2.4f : -0.85f) * dt);
+        rt.RollAngle += rt.VelocityX * 0.018f * dt;
+        if (MathF.Abs(rt.VelocityX) < 3f) rt.VelocityX = 0f;
         rt.X += rt.VelocityX * dt;
 
         if (rt.X < minX)
@@ -1598,51 +1562,35 @@ public sealed class ToyEngine
         }
     }
 
-    private void StepSkyTram(RuntimeToy rt, float dipW, float dipH, float dt, bool reducedMotion)
+    private static void StepBalloon(RuntimeToy rt, float dipW, float dipH, float dt, bool reducedMotion)
     {
-        rt.WireStartX = MathF.Min(48f, dipW * 0.1f);
-        rt.WireEndX = MathF.Max(rt.WireStartX + 40f, dipW - rt.WireStartX);
-        rt.WireY = Math.Clamp((float)rt.NormalizedY * dipH, dipH * CableMinNormY, MathF.Max(dipH * CableMinNormY + 1f, dipH * CableMaxNormY));
+        rt.FloatY = BalloonTop(rt, dipH);
+        var halfW = rt.ScaledWidth * 0.5f;
+        var minX = halfW + 12f;
+        var maxX = MathF.Max(minX + 1f, dipW - halfW - 12f);
+        if (rt.X >= maxX) rt.DriftDirection = -1f;
+        else if (rt.X <= minX) rt.DriftDirection = 1f;
 
-        var speed = reducedMotion ? 16f : 44f;
-        var prevDir = rt.CableDirection >= 0f ? 1f : -1f;
-        rt.X += prevDir * speed * dt;
+        // Ease into each turn like something carried by the wind, not pulled along a line.
+        var targetVx = rt.DriftDirection * (reducedMotion ? 9f : 26f);
+        rt.VelocityX += (targetVx - rt.VelocityX) * (1f - MathF.Exp(-0.9f * dt));
+        rt.X = Math.Clamp(rt.X + rt.VelocityX * dt, minX, maxX);
 
-        var leftStop = rt.WireStartX + rt.ScaledWidth * 0.65f;
-        var rightStop = MathF.Max(leftStop + 10f, rt.WireEndX - rt.ScaledWidth * 0.65f);
-        var turned = false;
-        if (rt.X >= rightStop)
-        {
-            rt.X = rightStop;
-            rt.CableDirection = -1f;
-            rt.Facing = -1f;
-            rt.CableSwayVel += 1.4f;
-            turned = true;
-        }
-        else if (rt.X <= leftStop)
-        {
-            rt.X = leftStop;
-            rt.CableDirection = 1f;
-            rt.Facing = 1f;
-            rt.CableSwayVel -= 1.4f;
-            turned = true;
-        }
+        rt.Burner *= MathF.Exp(-1.6f * dt);
+        rt.LiftVelocity += (-1.5f * rt.Lift - 1.5f * rt.LiftVelocity) * dt;
+        rt.Lift = Math.Clamp(rt.Lift + rt.LiftVelocity * dt, -90f, 24f);
 
-        if (turned && rt.BellCooldown <= 0f)
-        {
-            EnqueueCueLocked(ToyAudioCue.Bells);
-            rt.BellCooldown = 2.0f;
-        }
+        rt.SwayVelocity += (-5f * rt.Sway - 1.1f * rt.SwayVelocity) * dt;
+        rt.Sway = Math.Clamp(rt.Sway + rt.SwayVelocity * dt, -0.22f, 0.22f);
 
-        var swayAccel = -14f * rt.CableSway - 2.1f * rt.CableSwayVel;
-        rt.CableSwayVel += swayAccel * dt;
-        rt.CableSway = Math.Clamp(rt.CableSway + rt.CableSwayVel * dt, -0.32f, 0.32f);
-
-        var sag = ComputeWireSagAt(rt.WireStartX, rt.WireEndX, rt.X);
-        rt.BaseY = rt.WireY + sag + rt.ScaledHeight;
+        var bob = reducedMotion ? 0f : MathF.Sin(rt.Age * 0.9f) * 5f;
+        rt.BaseY = MathF.Max(4f, rt.FloatY + rt.Lift + bob) + rt.ScaledHeight;
     }
 
-    private static void StepSnowball(RuntimeToy rt, float dipW, float dt)
+    private static float BalloonTop(RuntimeToy rt, float dipH) => Math.Clamp(
+        (float)rt.NormalizedY * dipH, dipH * FloatMinNormY, MathF.Max(dipH * FloatMinNormY + 1f, dipH * FloatMaxNormY));
+
+    private static void StepYarnBall(RuntimeToy rt, float dipW, float dt)
     {
         var halfW = rt.ScaledWidth * 0.5f;
         var minX = halfW + 4f;
@@ -1653,6 +1601,7 @@ public sealed class ToyEngine
         var dx = rt.VelocityX * dt;
         rt.X += dx;
         rt.AnimPhase += dx / MathF.Max(8f, halfW);
+        if (MathF.Abs(rt.VelocityX) > 10f) rt.Facing = MathF.Sign(rt.VelocityX);
 
         if (rt.X < minX)
         {
@@ -1666,46 +1615,35 @@ public sealed class ToyEngine
         }
     }
 
-    private void StepFrostCat(RuntimeToy rt, Vector2? cursor, float dt, bool reducedMotion)
+    private static void StepPaperCrane(RuntimeToy rt, Vector2? cursor, float dt, bool reducedMotion)
     {
-        // Periodic blink.
-        rt.BlinkTimer -= dt;
-        if (rt.IsBlinking)
-        {
-            if (rt.BlinkTimer <= 0f)
-            {
-                rt.IsBlinking = false;
-                rt.BlinkTimer = 2.6f + NextRandom01() * 3.2f;
-            }
-        }
-        else if (rt.BlinkTimer <= 0f && !reducedMotion)
-        {
-            rt.IsBlinking = true;
-            rt.BlinkTimer = 0.14f;
-        }
-
-        // Perk ears when cursor approaches.
-        var targetPerk = 0f;
+        // The wings lift a little when the pointer comes near.
+        var target = 0f;
         if (cursor.HasValue)
         {
             var dx = cursor.Value.X - rt.X;
             var dy = cursor.Value.Y - (rt.BaseY - rt.ScaledHeight * 0.5f);
-            if (dx * dx + dy * dy < 180f * 180f)
-                targetPerk = 1f;
+            if (dx * dx + dy * dy < 180f * 180f) target = 1f;
         }
-        rt.EarPerk += (targetPerk - rt.EarPerk) * (1f - MathF.Exp(-7f * dt));
-
-        StepHopGravity(rt, dt);
+        rt.Alertness += (target - rt.Alertness) * (1f - MathF.Exp(-7f * dt));
+        StepFlap(rt, dt, reducedMotion);
+        StepHopGravity(rt, dt, fallGravity: 170f);
     }
 
-    private void StepGiant(RuntimeToy rt, float dipW, float dt, bool reducedMotion, GiantFurStyle giantFur)
+    private static void StepFlap(RuntimeToy rt, float dt, bool reducedMotion)
     {
-        rt.GiantFur = giantFur;
+        rt.FlapPhase = (rt.FlapPhase + dt * (reducedMotion ? 4f : 13f)) % MathF.Tau;
+        rt.FlapStrength *= MathF.Exp(-1.1f * dt);
+    }
+
+    private void StepPair(RuntimeToy rt, float dipW, float dt, bool reducedMotion, WalrusCoatStyle walrusCoat)
+    {
+        rt.WalrusCoat = walrusCoat;
         rt.TossCooldown = MathF.Max(0f, rt.TossCooldown - dt);
-        rt.GiantStateTimer -= dt;
+        rt.PairStateTimer -= dt;
 
         // Blinking when not napping.
-        if (rt.GiantState != GiantState.Nap)
+        if (rt.PairState != PairState.Nap)
         {
             rt.BlinkTimer -= dt;
             if (rt.IsBlinking && rt.BlinkTimer <= 0f)
@@ -1727,7 +1665,7 @@ public sealed class ToyEngine
             {
                 rt.ZzzEmitTimer = 0.9f;
                 PushZzz(rt, new ZzzBubble(
-                    rt.X + 16f * rt.Scale,
+                    rt.X + rt.Facing * rt.ScaledWidth * 0.3f,
                     rt.BaseY - rt.ScaledHeight * 0.85f,
                     0f,
                     2.6f,
@@ -1751,36 +1689,36 @@ public sealed class ToyEngine
         }
         rt.ZzzCount = write;
 
-        switch (rt.GiantState)
+        switch (rt.PairState)
         {
-            case GiantState.Wave:
+            case PairState.Wave:
                 rt.WavePhase += dt * (reducedMotion ? 2f : 8f);
-                if (rt.GiantStateTimer <= 0f) PickNextGiantState(rt);
+                if (rt.PairStateTimer <= 0f) PickNextPairState(rt);
                 break;
 
-            case GiantState.Hop:
-                if (rt.GiantStateTimer <= 0f && rt.HopOffset >= -0.5f) PickNextGiantState(rt);
+            case PairState.Hop:
+                if (rt.PairStateTimer <= 0f && rt.HopOffset >= -0.5f) PickNextPairState(rt);
                 break;
 
-            case GiantState.Nap:
-                if (rt.GiantStateTimer <= 0f)
+            case PairState.Nap:
+                if (rt.PairStateTimer <= 0f)
                 {
                     rt.IsBlinking = false;
                     rt.BlinkTimer = 2.8f;
-                    PickNextGiantState(rt);
+                    PickNextPairState(rt);
                 }
                 break;
 
-            case GiantState.Toss:
-                if (rt.GiantStateTimer <= 0f && !rt.HasActiveSnowball)
+            case PairState.Toss:
+                if (rt.PairStateTimer <= 0f && !rt.HasActiveFish)
                 {
-                    rt.GiantState = GiantState.Idle;
-                    rt.GiantStateTimer = 2.2f + NextRandom01() * 1.5f;
+                    rt.PairState = PairState.Idle;
+                    rt.PairStateTimer = 2.2f + NextRandom01() * 1.5f;
                 }
                 break;
 
             default:
-                if (rt.GiantStateTimer <= 0f) PickNextGiantState(rt);
+                if (rt.PairStateTimer <= 0f) PickNextPairState(rt);
                 break;
         }
 
@@ -1790,63 +1728,63 @@ public sealed class ToyEngine
         StepHopGravity(rt, dt);
     }
 
-    private void PickNextGiantState(RuntimeToy rt)
+    private void PickNextPairState(RuntimeToy rt)
     {
         var roll = NextRandom() % 100u;
         if (roll < 36u)
         {
-            rt.GiantState = GiantState.Idle;
-            rt.GiantStateTimer = 2.4f + NextRandom01() * 2.5f;
+            rt.PairState = PairState.Idle;
+            rt.PairStateTimer = 2.4f + NextRandom01() * 2.5f;
         }
         else if (roll < 64u)
         {
-            rt.GiantState = GiantState.Wave;
-            rt.GiantStateTimer = 1.8f + NextRandom01() * 1.1f;
+            rt.PairState = PairState.Wave;
+            rt.PairStateTimer = 1.8f + NextRandom01() * 1.1f;
             rt.WavePhase = 0f;
         }
         else if (roll < 82u)
         {
-            rt.GiantState = GiantState.Hop;
-            rt.GiantStateTimer = 0.72f;
+            rt.PairState = PairState.Hop;
+            rt.PairStateTimer = 0.72f;
             rt.VelocityY = -175f;
         }
         else
         {
-            rt.GiantState = GiantState.Nap;
-            rt.GiantStateTimer = 4.6f + NextRandom01() * 2.8f;
+            rt.PairState = PairState.Nap;
+            rt.PairStateTimer = 4.6f + NextRandom01() * 2.8f;
             rt.ZzzEmitTimer = 0.25f;
         }
     }
 
-    private void StepGiantPairsLocked(List<RuntimeToy> screenToys, float dt, bool reducedMotion)
+    private void StepFishCatchLocked(List<RuntimeToy> screenToys, float dt, bool reducedMotion)
     {
         for (var i = 0; i < screenToys.Count; i++)
         {
             var thrower = screenToys[i];
-            if (thrower.Kind != ToyKind.Giant && thrower.Kind != ToyKind.GiantPal) continue;
+            if (thrower.Kind != ToyKind.Walrus && thrower.Kind != ToyKind.Puffin) continue;
 
-            if (thrower.HasActiveSnowball)
+            if (thrower.HasActiveFish)
             {
-                var sb = thrower.ActiveSnowball;
+                var sb = thrower.ActiveFish;
                 var span = MathF.Max(80f, MathF.Abs(sb.EndX - sb.StartX));
                 var flightSpeed = Math.Clamp(260f / span, 0.75f, 1.45f) * (reducedMotion ? 0.65f : 1f);
                 var progress = sb.Progress + flightSpeed * dt;
                 if (progress >= 1f)
                 {
-                    thrower.HasActiveSnowball = false;
+                    thrower.HasActiveFish = false;
                     thrower.TossTargetId = null;
-                    if (thrower.GiantState == GiantState.Toss)
+                    if (thrower.PairState == PairState.Toss)
                     {
-                        thrower.GiantState = GiantState.Idle;
-                        thrower.GiantStateTimer = 2.2f;
+                        thrower.PairState = PairState.Idle;
+                        thrower.PairStateTimer = 2.2f;
                     }
 
-                    // Give the receiver a joyful catch pop and ready a return toss!
+                    // Let the receiver react and ready a return throw.
                     for (var j = 0; j < screenToys.Count; j++)
                     {
                         var candidate = screenToys[j];
                         if (candidate.Id == thrower.Id) continue;
-                        if (candidate.Kind == ToyKind.Giant || candidate.Kind == ToyKind.GiantPal)
+                        if (candidate.Kind == ToyKind.Walrus || candidate.Kind == ToyKind.Puffin)
                         {
                             var dx = MathF.Abs(candidate.X - sb.EndX);
                             if (dx < 80f)
@@ -1863,26 +1801,26 @@ public sealed class ToyEngine
                 }
                 else
                 {
-                    thrower.ActiveSnowball = sb with { Progress = progress };
+                    thrower.ActiveFish = sb with { Progress = progress };
                 }
                 continue;
             }
 
-            if (thrower.InFlight || thrower.IsDragging || thrower.GiantState == GiantState.Nap || thrower.TossCooldown > 0f)
+            if (thrower.InFlight || thrower.IsDragging || thrower.PairState == PairState.Nap || thrower.TossCooldown > 0f)
                 continue;
 
-            var partner = FindGiantPartnerLocked(thrower, screenToys);
-            if (partner is null || partner.InFlight || partner.IsDragging || partner.GiantState == GiantState.Nap || partner.HasActiveSnowball)
+            var partner = FindCatchPartnerLocked(thrower, screenToys);
+            if (partner is null || partner.InFlight || partner.IsDragging || partner.PairState == PairState.Nap || partner.HasActiveFish)
                 continue;
             if (MathF.Abs(partner.X - thrower.X) < 85f) continue;
 
-            StartSnowballTossLocked(thrower, partner);
+            StartFishTossLocked(thrower, partner);
         }
     }
 
-    private RuntimeToy? FindGiantPartnerLocked(RuntimeToy rt, List<RuntimeToy>? screenToys = null)
+    private RuntimeToy? FindCatchPartnerLocked(RuntimeToy rt, List<RuntimeToy>? screenToys = null)
     {
-        var targetKind = rt.Kind == ToyKind.Giant ? ToyKind.GiantPal : ToyKind.Giant;
+        var targetKind = rt.Kind == ToyKind.Walrus ? ToyKind.Puffin : ToyKind.Walrus;
         if (screenToys is not null)
         {
             for (var i = 0; i < screenToys.Count; i++)
@@ -1905,15 +1843,21 @@ public sealed class ToyEngine
         return null;
     }
 
-    private void StartSnowballTossLocked(RuntimeToy thrower, RuntimeToy partner)
+    private void StartFishTossLocked(RuntimeToy thrower, RuntimeToy partner)
     {
         var dir = partner.X >= thrower.X ? 1f : -1f;
         thrower.Facing = dir;
         partner.Facing = -dir;
-        thrower.GiantState = GiantState.Toss;
-        thrower.GiantStateTimer = 0.85f;
+        thrower.PairState = PairState.Toss;
+        thrower.PairStateTimer = 0.85f;
         thrower.TossCooldown = 6.2f + NextRandom01() * 3.0f;
         thrower.TossTargetId = partner.Id;
+        if (partner.PairState == PairState.Nap)
+        {
+            partner.PairState = PairState.Idle;
+            partner.PairStateTimer = 2.4f;
+            partner.IsBlinking = false;
+        }
         thrower.SquashX = 1.09f;
         thrower.SquashY = 0.92f;
 
@@ -1924,16 +1868,16 @@ public sealed class ToyEngine
         var dist = MathF.Abs(endX - startX);
         var arc = Math.Clamp(dist * 0.28f, 52f, 156f);
 
-        thrower.HasActiveSnowball = true;
-        thrower.ActiveSnowball = new TossedSnowball(startX, startY, endX, endY, 0f, arc, 9.5f);
+        thrower.HasActiveFish = true;
+        thrower.ActiveFish = new TossedFish(startX, startY, endX, endY, 0f, arc, 9.5f);
         EnqueueCueLocked(ToyAudioCue.Swoosh);
     }
 
-    private static void StepHopGravity(RuntimeToy rt, float dt)
+    private static void StepHopGravity(RuntimeToy rt, float dt, float fallGravity = 680f)
     {
         if (rt.HopOffset < 0f || rt.VelocityY < 0f)
         {
-            rt.VelocityY += 680f * dt;
+            rt.VelocityY += (rt.VelocityY > 0f ? fallGravity : 680f) * dt;
             rt.HopOffset += rt.VelocityY * dt;
             if (rt.HopOffset >= 0f)
             {
@@ -1976,29 +1920,29 @@ public sealed class ToyEngine
         }
     }
 
-    private static void PushSmokePuff(RuntimeToy rt, SmokePuff puff)
+    private static void PushSteamPuff(RuntimeToy rt, SteamPuff puff)
     {
-        if (rt.SmokeCount < RuntimeToy.MaxSmokePuffs)
+        if (rt.SteamCount < RuntimeToy.MaxSteamPuffs)
         {
-            rt.SmokePuffs[rt.SmokeCount++] = puff;
+            rt.SteamPuffs[rt.SteamCount++] = puff;
         }
         else
         {
-            Array.Copy(rt.SmokePuffs, 1, rt.SmokePuffs, 0, RuntimeToy.MaxSmokePuffs - 1);
-            rt.SmokePuffs[RuntimeToy.MaxSmokePuffs - 1] = puff;
+            Array.Copy(rt.SteamPuffs, 1, rt.SteamPuffs, 0, RuntimeToy.MaxSteamPuffs - 1);
+            rt.SteamPuffs[RuntimeToy.MaxSteamPuffs - 1] = puff;
         }
     }
 
-    private static void PushPawPrint(RuntimeToy rt, PawPrint print)
+    private static void PushTinyPrint(RuntimeToy rt, TinyPrint print)
     {
-        if (rt.PawPrintCount < RuntimeToy.MaxPawPrints)
+        if (rt.TinyPrintCount < RuntimeToy.MaxTinyPrints)
         {
-            rt.PawPrints[rt.PawPrintCount++] = print;
+            rt.TinyPrints[rt.TinyPrintCount++] = print;
         }
         else
         {
-            Array.Copy(rt.PawPrints, 1, rt.PawPrints, 0, RuntimeToy.MaxPawPrints - 1);
-            rt.PawPrints[RuntimeToy.MaxPawPrints - 1] = print;
+            Array.Copy(rt.TinyPrints, 1, rt.TinyPrints, 0, RuntimeToy.MaxTinyPrints - 1);
+            rt.TinyPrints[RuntimeToy.MaxTinyPrints - 1] = print;
         }
     }
 
@@ -2028,7 +1972,7 @@ public sealed class ToyEngine
         }
     }
 
-    private static RuntimeToy CreateRuntime(PlacedToy placed, float dipW, float dipH, GiantFurStyle giantFur)
+    private static RuntimeToy CreateRuntime(PlacedToy placed, float dipW, float dipH, WalrusCoatStyle walrusCoat)
     {
         var entry = ToyCatalog.Get(placed.Kind);
         var rt = new RuntimeToy
@@ -2046,9 +1990,9 @@ public sealed class ToyEngine
             Height = entry.Height,
             WarmGlow = placed.IsLit ? 1f : 0f,
             FireFlicker = placed.IsLit ? 0.85f : 0f,
-            GiantFur = giantFur,
-            CableDirection = 1f,
-            Facing = 1f
+            WalrusCoat = walrusCoat,
+            DriftDirection = 1f,
+            Facing = placed.Kind == ToyKind.Puffin ? -1f : 1f
         };
         SyncPlacementPosition(rt, dipW, dipH, Array.Empty<Body>());
         return rt;
@@ -2070,13 +2014,10 @@ public sealed class ToyEngine
     {
         var halfW = rt.ScaledWidth * 0.5f;
         rt.X = Math.Clamp((float)rt.NormalizedX * dipW, halfW, MathF.Max(halfW, dipW - halfW));
-        if (rt.Kind == ToyKind.SkyTram)
+        if (rt.Kind == ToyKind.Balloon)
         {
-            rt.WireStartX = MathF.Min(48f, dipW * 0.1f);
-            rt.WireEndX = MathF.Max(rt.WireStartX + 40f, dipW - rt.WireStartX);
-            rt.WireY = Math.Clamp((float)rt.NormalizedY * dipH, dipH * CableMinNormY, MathF.Max(dipH * CableMinNormY + 1f, dipH * CableMaxNormY));
-            var sag = ComputeWireSagAt(rt.WireStartX, rt.WireEndX, rt.X);
-            rt.BaseY = rt.WireY + sag + rt.ScaledHeight;
+            rt.FloatY = BalloonTop(rt, dipH);
+            rt.BaseY = rt.FloatY + rt.ScaledHeight;
         }
         else
         {
@@ -2124,12 +2065,12 @@ public sealed class ToyEngine
             if (_placed[i].Kind == kind) sameKindCount++;
         }
 
-        // Golden-ratio horizontal spread keeps toys nicely arranged across the desktop.
-        if (kind == ToyKind.Giant && sameKindCount == 0) return 0.34;
-        if (kind == ToyKind.GiantPal && sameKindCount == 0) return 0.56;
+        // Golden-ratio horizontal spread keeps toys apart across the desktop.
+        if (kind == ToyKind.Walrus && sameKindCount == 0) return 0.34;
+        if (kind == ToyKind.Puffin && sameKindCount == 0) return 0.56;
         var slot = (countOnScreen * 0.6180339887 + 0.19) % 0.84;
         var candidate = 0.08 + slot;
-        if (kind is ToyKind.Giant or ToyKind.GiantPal)
+        if (kind is ToyKind.Walrus or ToyKind.Puffin)
         {
             for (var attempt = 0; attempt < 8 && HasNearbyToyLocked(screenId, kind, candidate, 0.06); attempt++)
             {
@@ -2161,11 +2102,11 @@ public sealed class ToyEngine
         return -1;
     }
 
-    private bool HasActiveCabinFireLocked()
+    private bool HasLitStoveLocked()
     {
         for (var i = 0; i < _placed.Count; i++)
         {
-            if (_placed[i].Kind == ToyKind.Cabin && _placed[i].IsLit) return true;
+            if (_placed[i].Kind == ToyKind.Stove && _placed[i].IsLit) return true;
         }
         return false;
     }
@@ -2210,18 +2151,18 @@ public sealed class ToyEngine
 
     private static int GetLayerOrder(ToyKind kind) => kind switch
     {
-        ToyKind.SkyTram => 0,
-        ToyKind.Cabin => 1,
-        ToyKind.Tree => 2,
-        ToyKind.Feeder => 3,
-        ToyKind.Lantern => 4,
-        ToyKind.Snowman => 5,
-        ToyKind.Sled => 6,
-        ToyKind.Snowball => 7,
-        ToyKind.Giant => 8,
-        ToyKind.GiantPal => 9,
-        ToyKind.FrostCat => 10,
-        ToyKind.Fox => 11,
+        ToyKind.Balloon => 0,
+        ToyKind.Stove => 1,
+        ToyKind.Chimes => 2,
+        ToyKind.Seal => 3,
+        ToyKind.AuroraJar => 4,
+        ToyKind.SnowOwl => 5,
+        ToyKind.CurlingStone => 6,
+        ToyKind.YarnBall => 7,
+        ToyKind.Walrus => 8,
+        ToyKind.Puffin => 9,
+        ToyKind.PaperCrane => 10,
+        ToyKind.Hedgehog => 11,
         _ => 12
     };
 

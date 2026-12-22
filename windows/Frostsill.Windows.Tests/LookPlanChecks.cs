@@ -89,10 +89,10 @@ internal static class LookPlanChecks
                         Geo: Descendants<System.Windows.Shapes.Path>(g).First().Data.ToString()))
                     .ToArray();
 
-                var snowmanRow = rows.Single(r => r.Heading == "Build a snowman");
+                var snowOwlRow = rows.Single(r => r.Heading == "Build a snow owl");
                 var overAppsRow = rows.Single(r => r.Heading == "Work under the weather");
-                Assert(!string.Equals(snowmanRow.Geo, overAppsRow.Geo, StringComparison.Ordinal),
-                    "'Work under the weather' must use a distinct icon from 'Build a snowman'.");
+                Assert(!string.Equals(snowOwlRow.Geo, overAppsRow.Geo, StringComparison.Ordinal),
+                    "'Work under the weather' must use a distinct icon from 'Build a snow owl'.");
                 Assert(rows.Select(r => r.Geo).Distinct(StringComparer.Ordinal).Count() == rows.Length,
                     "All rows in 'Weather and toys' should have distinct icons.");
             }

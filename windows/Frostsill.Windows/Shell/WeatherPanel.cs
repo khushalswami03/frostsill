@@ -321,7 +321,7 @@ internal sealed class WeatherPanel : StackPanel
             AutomationProperties.SetName(tile, $"Place {entry.Name}");
             AutomationProperties.SetHelpText(tile, entry.Summary);
             var body = new StackPanel();
-            var icon = new ToyIconElement(entry.Kind, GiantFurStyle.White)
+            var icon = new ToyIconElement(entry.Kind, WalrusCoatStyle.Slate)
             {
                 Width = compact ? 28 : 38, Height = compact ? 25 : 34, HorizontalAlignment = HorizontalAlignment.Center
             };
@@ -329,15 +329,13 @@ internal sealed class WeatherPanel : StackPanel
             body.Children.Add(icon);
             var caption = entry.Kind switch
             {
-                ToyKind.Tree => "Spruce",
-                ToyKind.Cabin => "Hut",
-                ToyKind.Feeder => "Seed House",
-                ToyKind.Fox => "Ember",
-                ToyKind.Sled => "Toboggan",
-                ToyKind.SkyTram => "Sky Tram",
-                ToyKind.FrostCat => "Frost Cat",
-                ToyKind.Snowman => "Snow Pal",
-                ToyKind.GiantPal => "Pal",
+                ToyKind.Chimes => "Chimes",
+                ToyKind.Stove => "Kettle",
+                ToyKind.AuroraJar => "Aurora",
+                ToyKind.CurlingStone => "Stone",
+                ToyKind.YarnBall => "Yarn",
+                ToyKind.PaperCrane => "Crane",
+                ToyKind.SnowOwl => "Owl",
                 _ => entry.Kind.ToString()
             };
             body.Children.Add(new TextBlock
@@ -486,7 +484,7 @@ internal sealed class WeatherPanel : StackPanel
             volume.Value = settings.SoundVolume;
             volume.IsEnabled = enabled;
             percent.Text = enabled ? $"{Math.Round(volume.Value * 100)}%" : "Off";
-            foreach (var icon in icons) icon.SetFur(settings.GiantFur == "Cocoa" ? GiantFurStyle.Cocoa : GiantFurStyle.White);
+            foreach (var icon in icons) icon.SetCoat(settings.WalrusCoat == "Cinnamon" ? WalrusCoatStyle.Cinnamon : WalrusCoatStyle.Slate);
             RefreshToys();
         }
         finally { syncing = false; }
@@ -690,25 +688,25 @@ internal sealed class WeatherPanel : StackPanel
     private sealed class ToyIconElement : FrameworkElement
     {
         private readonly ToyKind kind;
-        private GiantFurStyle fur;
+        private WalrusCoatStyle coat;
 
-        public ToyIconElement(ToyKind kind, GiantFurStyle fur)
+        public ToyIconElement(ToyKind kind, WalrusCoatStyle coat)
         {
             this.kind = kind;
-            this.fur = fur;
+            this.coat = coat;
         }
 
-        public void SetFur(GiantFurStyle value)
+        public void SetCoat(WalrusCoatStyle value)
         {
-            if (fur == value) return;
-            fur = value;
+            if (coat == value) return;
+            coat = value;
             InvalidateVisual();
         }
 
         protected override void OnRender(DrawingContext dc)
         {
             if (ActualWidth < 4 || ActualHeight < 4) return;
-            ToyRenderer.DrawToyIcon(dc, kind, new Rect(0, 0, ActualWidth, ActualHeight), fur);
+            ToyRenderer.DrawToyIcon(dc, kind, new Rect(0, 0, ActualWidth, ActualHeight), coat);
         }
     }
 

@@ -25,12 +25,14 @@ internal static class ToyPlayChecks
             Console.WriteLine("PASS Slow placement, pause before release, cancellation and reduced motion prevent flicks");
             TestClick(New());
             Console.WriteLine("PASS A normal click makes no extra drop sound or accidental placement");
-            TestContact(New(), ToyKind.Tree, ToyAudioCue.Chime);
-            TestContact(New(), ToyKind.Sled, ToyAudioCue.Swoosh);
-            TestContact(New(), ToyKind.FrostCat, ToyAudioCue.Pop);
-            Console.WriteLine("PASS A rolling snowball can ring, nudge and wake other toys without repeated triggers");
+            TestContact(New(), ToyKind.Chimes, ToyAudioCue.Chime);
+            TestContact(New(), ToyKind.CurlingStone, ToyAudioCue.Swoosh);
+            TestContact(New(), ToyKind.PaperCrane, ToyAudioCue.Pop);
+            Console.WriteLine("PASS A rolling yarn ball can ring, nudge and wake other toys without repeated triggers");
             foreach (var kind in Enum.GetValues<ToyKind>()) TestKinds(New(), kind);
-            Console.WriteLine("PASS All 12 toys share their visible hit area, accept drag, and keep stationary props and sky trams in place");
+            Console.WriteLine("PASS All 12 toys share their visible hit area, accept drag, and keep stationary props and the balloon in place");
+            TestCharacters(New);
+            Console.WriteLine("PASS Stones knock stones, the hedgehog curls up, the crane glides, the balloon rises, the seal answers and the walrus throws a fish");
             TestScale(folder.FullName);
             Console.WriteLine("PASS Restored toys and hit targets track the actual screen and DPI");
         }
@@ -43,7 +45,7 @@ internal static class ToyPlayChecks
     }
 
     private static void Step(ToyEngine engine, float dt = 1f / 60, bool reducedMotion = false) =>
-        engine.UpdateScreen(Screen, Bodies, null, dt, reducedMotion, GiantFurStyle.White);
+        engine.UpdateScreen(Screen, Bodies, null, dt, reducedMotion, WalrusCoatStyle.Slate);
 
     private static RuntimeToy Get(ToyEngine engine, Guid id)
     {
@@ -72,7 +74,7 @@ internal static class ToyPlayChecks
         {
             var store = new ToyStore(Path.Combine(folder, $"flight-{fps}.json"));
             var engine = new ToyEngine(store);
-            var ball = engine.Spawn(ToyKind.Snowball, Screen, 0.70);
+            var ball = engine.Spawn(ToyKind.YarnBall, Screen, 0.70);
             var dt = 1f / fps;
             Step(engine, dt);
             Drag(engine, ball, new Vector2(140, -100), fps / 10, dt);
@@ -101,7 +103,7 @@ internal static class ToyPlayChecks
 
     private static void TestPlacement(ToyEngine engine)
     {
-        var id = engine.Spawn(ToyKind.FrostCat, Screen, 0.25);
+        var id = engine.Spawn(ToyKind.PaperCrane, Screen, 0.25);
         Step(engine);
         var release = Drag(engine, id, new Vector2(125, -160), 6, 1f / 60);
         for (int i = 0; i < 10; i++) engine.DragTo(id, Screen, release, 1f / 60);
@@ -126,21 +128,21 @@ internal static class ToyPlayChecks
 
     private static void TestClick(ToyEngine engine)
     {
-        var lantern = engine.Spawn(ToyKind.Lantern, Screen, 0.5);
+        var jar = engine.Spawn(ToyKind.AuroraJar, Screen, 0.5);
         Step(engine);
-        var point = Center(Get(engine, lantern));
+        var point = Center(Get(engine, jar));
         var cues = new List<ToyAudioCue>();
         engine.DrainAudioCues(cues);
         cues.Clear();
         Check(engine.BeginDrag(Screen, point, out var id) && engine.EndDrag(id, false), "Click release failed");
-        Check(engine.Click(Screen, point) && !Get(engine, lantern).IsLit, "Lantern click did not toggle");
+        Check(engine.Click(Screen, point) && !Get(engine, jar).IsLit, "Aurora jar click did not toggle");
         engine.DrainAudioCues(cues);
         Check(cues.SequenceEqual(new[] { ToyAudioCue.Tink }), "Click caused duplicate sound");
     }
 
     private static void TestContact(ToyEngine engine, ToyKind kind, ToyAudioCue cue)
     {
-        var ball = engine.Spawn(ToyKind.Snowball, Screen, 0.25);
+        var ball = engine.Spawn(ToyKind.YarnBall, Screen, 0.25);
         var target = engine.Spawn(kind, Screen, 0.36);
         Step(engine);
         Check(engine.Click(Screen, Center(Get(engine, ball)) - new Vector2(10, 0)), "Roll failed");
@@ -154,9 +156,9 @@ internal static class ToyPlayChecks
             var toy = Get(engine, target);
             reacted |= kind switch
             {
-                ToyKind.Tree => MathF.Abs(toy.BaubleVelocity) > 1,
-                ToyKind.Sled => toy.X > 436,
-                ToyKind.FrostCat => toy.HopOffset < -5,
+                ToyKind.Chimes => MathF.Abs(toy.ChimeVelocity) > 1,
+                ToyKind.CurlingStone => toy.X > 436,
+                ToyKind.PaperCrane => toy.HopOffset < -5,
                 _ => false
             };
         }
@@ -172,19 +174,82 @@ internal static class ToyPlayChecks
         Check(rt.HitBounds.Contains(Center(rt).X, Center(rt).Y), $"Incorrect hit rectangle for {kind}");
         Drag(engine, id, new Vector2(128, 0), 6, 1f / 60);
         engine.EndDrag(id, false);
-        bool tossable = kind is not (ToyKind.Tree or ToyKind.Cabin or ToyKind.Lantern or ToyKind.Feeder or ToyKind.SkyTram);
+        bool tossable = kind is not (ToyKind.Chimes or ToyKind.Stove or ToyKind.AuroraJar or ToyKind.Seal or ToyKind.Balloon);
         Check(Get(engine, id).InFlight == tossable, $"Unexpected flick behavior for {kind}");
+    }
+
+    private static void TestCharacters(Func<ToyEngine> create)
+    {
+        var engine = create();
+        var first = engine.Spawn(ToyKind.CurlingStone, Screen, 0.30);
+        var second = engine.Spawn(ToyKind.CurlingStone, Screen, 0.42);
+        Step(engine);
+        var restingX = Get(engine, second).X;
+        engine.Click(Screen, Center(Get(engine, first)) - new Vector2(12, 0));
+        for (int i = 0; i < 300; i++) Step(engine);
+        Check(Get(engine, second).X > restingX + 60 && Get(engine, first).X < Get(engine, second).X, "One stone must knock the other along");
+
+        engine = create();
+        var hedgehog = engine.Spawn(ToyKind.Hedgehog, Screen, 0.5);
+        Step(engine);
+        var curled = false;
+        for (int i = 0; i < 6; i++)
+        {
+            var near = Center(Get(engine, hedgehog)) + new Vector2(i % 2 == 0 ? -60 : 60, 0);
+            engine.UpdateScreen(Screen, Bodies, near, 1f / 60, false, WalrusCoatStyle.Slate);
+            curled |= Get(engine, hedgehog).HedgehogState == HedgehogState.Curl;
+        }
+        Check(curled, "A rushing pointer must make the hedgehog curl up");
+
+        Check(AirTime(create(), ToyKind.PaperCrane) > AirTime(create(), ToyKind.SnowOwl) * 1.3f, "The paper crane must fall more slowly");
+
+        engine = create();
+        var balloon = engine.Spawn(ToyKind.Balloon, Screen, 0.5);
+        for (int i = 0; i < 30; i++) Step(engine);
+        var before = Get(engine, balloon).Y;
+        engine.Click(Screen, Center(Get(engine, balloon)));
+        Check(Get(engine, balloon).Burner > 0.9f, "Clicking must fire the burner");
+        for (int i = 0; i < 45; i++) Step(engine);
+        Check(Get(engine, balloon).Y < before - 10, "The balloon must rise after the burner fires");
+
+        engine = create();
+        var seal = engine.Spawn(ToyKind.Seal, Screen, 0.5);
+        Step(engine);
+        engine.Click(Screen, Center(Get(engine, seal)));
+        for (int i = 0; i < 30; i++) Step(engine);
+        Check(Get(engine, seal).SealRise > 0.9f, "The seal must pop up when called");
+        engine.Click(Screen, Center(Get(engine, seal)));
+        Check(Get(engine, seal).SealState == SealState.Bark, "The seal must answer a second click");
+
+        engine = create();
+        var walrus = engine.Spawn(ToyKind.Walrus, Screen, 0.3);
+        engine.Spawn(ToyKind.Puffin, Screen, 0.6);
+        Step(engine);
+        engine.Click(Screen, Center(Get(engine, walrus)));
+        Check(Get(engine, walrus).HasActiveFish, "The walrus must throw a fish to the puffin");
+    }
+
+    private static float AirTime(ToyEngine engine, ToyKind kind)
+    {
+        var id = engine.Spawn(kind, Screen, 0.4);
+        Step(engine);
+        Drag(engine, id, new Vector2(120, -220), 6, 1f / 60);
+        engine.EndDrag(id, false);
+        var frames = 0;
+        while (Get(engine, id).InFlight && Get(engine, id).HopOffset < -1f && frames < 600) { Step(engine); frames++; }
+        Check(frames is > 0 and < 600, $"{kind} did not fly and land");
+        return frames;
     }
 
     private static void TestScale(string folder)
     {
         var store = new ToyStore(Path.Combine(folder, "scale.json"));
-        new ToyEngine(store).Spawn(ToyKind.Tree, Screen, 0.8);
+        new ToyEngine(store).Spawn(ToyKind.Chimes, Screen, 0.8);
         var restored = new ToyEngine(store);
         foreach (var scale in new[] { 1f, 1.5f, 2f })
         {
             var display = Screen with { Scale = scale };
-            restored.UpdateScreen(display, [], null, 1f / 60, false, GiantFurStyle.White);
+            restored.UpdateScreen(display, [], null, 1f / 60, false, WalrusCoatStyle.Slate);
             restored.SnapshotScreen(display, Buffer);
             var toy = Buffer.Single();
             Check(MathF.Abs(toy.X - 960 / scale) < 0.1f && restored.HitTest(display, Center(toy)) == toy.Id,

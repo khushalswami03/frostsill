@@ -245,8 +245,8 @@ public partial class App : Application
             ? parsedEffect : WeatherEffect.Snow;
         var preset = Enum.TryParse<WeatherPreset>(settings.Preset, true, out var parsedPreset)
             ? parsedPreset : WeatherPreset.Steady;
-        var fur = Enum.TryParse<GiantFurStyle>(settings.GiantFur, true, out var parsedFur)
-            ? parsedFur : GiantFurStyle.White;
+        var coat = Enum.TryParse<WalrusCoatStyle>(settings.WalrusCoat, true, out var parsedCoat)
+            ? parsedCoat : WalrusCoatStyle.Slate;
         return new DesktopOptions(
             settings.Enabled,
             settings.Snowfall,
@@ -260,7 +260,7 @@ public partial class App : Application
             settings.PointerShakeGlobe,
             settings.SavePowerOnBattery,
             settings.TaskbarSnow,
-            fur,
+            coat,
             settings.SnowlessApps?.ToArray(),
             settings.FrameRateLimit,
             settings.OverApps, settings.PlayOverApps, settings.WeatherOpacity,
@@ -549,11 +549,14 @@ public partial class App : Application
         catch (System.ComponentModel.Win32Exception) { }
     }
 
-    private static bool Portable => File.Exists(Path.Combine(AppContext.BaseDirectory, "Frostsill.portable"));
+    // Published copies keep their DLLs in App, so look beside the exe itself.
+    private static string ExeFolder => Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+
+    private static bool Portable => File.Exists(Path.Combine(ExeFolder, "Frostsill.portable"));
 
     private static string DataDirectory()
     {
-        if (Portable) return Path.Combine(AppContext.BaseDirectory, "FrostsillData");
+        if (Portable) return Path.Combine(ExeFolder, "FrostsillData");
         // Explorer needs an actual on-disk path when it applies a wallpaper from outside our package.
         try { return Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "Frostsill"); }
         catch (Exception error) when (error is InvalidOperationException or COMException)

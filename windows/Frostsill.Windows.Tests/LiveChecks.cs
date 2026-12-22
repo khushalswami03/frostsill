@@ -150,7 +150,7 @@ internal static class LiveChecks
         // The host reads its options on each live frame. Use a stationary toy in the
         // middle of the work area so the taskbar and monitor edges do not affect it.
         var origin = new Vector2((float)display.Width * 0.36f, (float)display.Height * 0.52f);
-        var id = toys.SpawnSnowmanAt(screen, origin);
+        var id = toys.SpawnSnowOwlAt(screen, origin);
         var snapshots = new List<RuntimeToy>();
         Rect ToyBox()
         {

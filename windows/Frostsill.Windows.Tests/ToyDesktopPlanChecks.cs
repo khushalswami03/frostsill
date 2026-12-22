@@ -66,7 +66,7 @@ internal static class ToyDesktopPlanChecks
         var changedCount = 0;
         engine.Changed += () => changedCount++;
 
-        var id = engine.Spawn(ToyKind.Snowman, Screen1x, 0.5);
+        var id = engine.Spawn(ToyKind.SnowOwl, Screen1x, 0.5);
         Check(id != Guid.Empty, "Expected valid toy id.");
         changedCount = 0;
 
@@ -116,9 +116,9 @@ internal static class ToyDesktopPlanChecks
         var snap1 = new List<RuntimeToy>();
         var snap2 = new List<RuntimeToy>();
 
-        var id = engine.Spawn(ToyKind.Snowman, Screen1x, 0.5);
-        engine.UpdateScreen(Screen1x, Array.Empty<Body>(), null, 1f / 60f, false, GiantFurStyle.White);
-        engine.UpdateScreen(Screen15x, Array.Empty<Body>(), null, 1f / 60f, false, GiantFurStyle.White);
+        var id = engine.Spawn(ToyKind.SnowOwl, Screen1x, 0.5);
+        engine.UpdateScreen(Screen1x, Array.Empty<Body>(), null, 1f / 60f, false, WalrusCoatStyle.Slate);
+        engine.UpdateScreen(Screen15x, Array.Empty<Body>(), null, 1f / 60f, false, WalrusCoatStyle.Slate);
         engine.SnapshotScreen(Screen1x, snap1);
         var startRt = snap1.Single(t => t.Id == id);
         var startPt = new Vector2(startRt.X, startRt.Y - startRt.ScaledHeight * 0.5f);

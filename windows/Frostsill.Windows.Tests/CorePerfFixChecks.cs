@@ -33,7 +33,7 @@ internal static class CorePerfFixChecks
         Console.WriteLine("PASS ToyStore preserves corrupt and future-version files as toys.json.bak");
 
         CheckToyEngineSpreadPruningAndSerializedSaves();
-        Console.WriteLine("PASS ToyEngine spreads multiple Giants, prunes disconnected screens, and serializes saves");
+        Console.WriteLine("PASS ToyEngine spreads multiple walruses, prunes disconnected screens, and serializes saves");
     }
 
     private static void Require(bool condition, string message)
@@ -220,26 +220,26 @@ internal static class CorePerfFixChecks
             var d1 = new DesktopScreen("D1", "Primary", 0, 0, 1920, 1080, 1f);
             var d2 = new DesktopScreen("D2", "Secondary", 1920, 0, 1280, 720, 1f);
 
-            // Spawn 3 Giants and 3 GiantPals without explicit normX -> none should stack on top of another of same kind.
+            // Spawn 3 walruses and 3 puffins without explicit normX -> none should stack on top of another of same kind.
             for (var i = 0; i < 3; i++)
             {
-                engine.Spawn(ToyKind.Giant, d1);
-                engine.Spawn(ToyKind.GiantPal, d1);
+                engine.Spawn(ToyKind.Walrus, d1);
+                engine.Spawn(ToyKind.Puffin, d1);
             }
             var placed = engine.GetPlacedToys();
-            var giants = placed.Where(t => t.Kind == ToyKind.Giant).Select(t => t.NormalizedX).OrderBy(x => x).ToArray();
-            var friends = placed.Where(t => t.Kind == ToyKind.GiantPal).Select(t => t.NormalizedX).OrderBy(x => x).ToArray();
-            for (var i = 1; i < giants.Length; i++)
-                Require(giants[i] - giants[i - 1] >= 0.05, $"Multiple Giants stacked too closely: {string.Join(", ", giants)}");
-            for (var i = 1; i < friends.Length; i++)
-                Require(friends[i] - friends[i - 1] >= 0.05, $"Multiple GiantPals stacked too closely: {string.Join(", ", friends)}");
+            var walruses = placed.Where(t => t.Kind == ToyKind.Walrus).Select(t => t.NormalizedX).OrderBy(x => x).ToArray();
+            var puffins = placed.Where(t => t.Kind == ToyKind.Puffin).Select(t => t.NormalizedX).OrderBy(x => x).ToArray();
+            for (var i = 1; i < walruses.Length; i++)
+                Require(walruses[i] - walruses[i - 1] >= 0.05, $"Walruses stacked too closely: {string.Join(", ", walruses)}");
+            for (var i = 1; i < puffins.Length; i++)
+                Require(puffins[i] - puffins[i - 1] >= 0.05, $"Puffins stacked too closely: {string.Join(", ", puffins)}");
 
             Require(engine.HasToysOnScreen("D1"), "D1 must report HasToysOnScreen == true.");
             Require(!engine.HasToysOnScreen("D2"), "D2 must report HasToysOnScreen == false.");
 
             // Update both screens so caches populate, then disconnect D2 and verify dictionary entries are pruned.
-            engine.UpdateScreen(d1, [], new Vector2(100, 100), 1f / 60f, reducedMotion: true, GiantFurStyle.White);
-            engine.UpdateScreen(d2, [], new Vector2(200, 200), 1f / 60f, reducedMotion: true, GiantFurStyle.White);
+            engine.UpdateScreen(d1, [], new Vector2(100, 100), 1f / 60f, reducedMotion: true, WalrusCoatStyle.Slate);
+            engine.UpdateScreen(d2, [], new Vector2(200, 200), 1f / 60f, reducedMotion: true, WalrusCoatStyle.Slate);
             engine.PruneDisconnectedScreens(["D1"]);
 
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -256,7 +256,7 @@ internal static class CorePerfFixChecks
             var concurrentEngine = new ToyEngine(concurrentStore);
             Parallel.For(0, 12, i =>
             {
-                concurrentEngine.Spawn(ToyKind.Lantern, d1, 0.1 + i * 0.07);
+                concurrentEngine.Spawn(ToyKind.AuroraJar, d1, 0.1 + i * 0.07);
             });
             var reloaded = concurrentStore.Load();
             Require(reloaded.Count == 12, $"Expected all 12 concurrently spawned toys persisted, got {reloaded.Count}.");

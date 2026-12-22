@@ -93,9 +93,9 @@ internal sealed class WeatherSettings
         "Gentle", "Steady", "Heavy"
     ];
 
-    public static readonly string[] ValidGiantFurs =
+    public static readonly string[] ValidWalrusCoats =
     [
-        "White", "Cocoa"
+        "Slate", "Cinnamon"
     ];
 
     // Existing persisted fields (names & defaults kept 100% backward-compatible).
@@ -122,7 +122,7 @@ internal sealed class WeatherSettings
     public bool SoundEnabled { get; set; } = true;
     public double SoundVolume { get; set; } = 0.45;
     public bool CheckForUpdates { get; set; } = false;
-    public string GiantFur { get; set; } = "White";
+    public string WalrusCoat { get; set; } = "Slate";
     public List<string> SnowlessApps { get; set; } = [];
     public List<string> DisabledDisplays { get; set; } = [];
     public List<WeatherMood> Moods { get; set; } = [];
@@ -177,7 +177,7 @@ internal sealed class WeatherSettings
 
         Effect = NormalizeChoice(Effect, ValidEffects, "Snow");
         Preset = NormalizeChoice(Preset, ValidPresets, "Steady");
-        GiantFur = NormalizeChoice(GiantFur, ValidGiantFurs, "White");
+        WalrusCoat = NormalizeChoice(WalrusCoat, ValidWalrusCoats, "Slate");
         SoundVolume = double.IsFinite(SoundVolume) ? Math.Clamp(SoundVolume, 0.0, 1.0) : 0.45;
 
         var normalizedApps = new List<string>();

@@ -23,7 +23,26 @@
     <Resource Include="Assets/Frostsill.ico" />
     <Resource Include="Decorations/Assets/*.png;Decorations/Assets/catalog.json" />
   </ItemGroup>
-  <Target Name="IncludeRuntimeLicenses" AfterTargets="ComputeFilesToPublish" Condition="'$(SelfContained)' == 'true'">
+  <!-- Keep the published folder tidy: Frostsill.exe stays at the top, and everything it loads goes in App.
+       The exe is created again because the path of the DLL it starts is stored inside it. -->
+  <Target Name="MoveRuntimeIntoAppFolder" AfterTargets="ComputeFilesToPublish"
+    Condition="'$(SelfContained)' == 'true' and '$(PublishSingleFile)' != 'true'">
+    <PropertyGroup>
+      <TidyAppHost>$(IntermediateOutputPath)tidy\$(AssemblyName).exe</TidyAppHost>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)tidy" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(TidyAppHost)"
+      AppBinaryName="App\$(AssemblyName).dll" IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+      WindowsGraphicalUserInterface="true" />
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == '$(AssemblyName).exe'" />
+      <ResolvedFileToPublish>
+        <RelativePath>App\%(ResolvedFileToPublish.RelativePath)</RelativePath>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(TidyAppHost)" RelativePath="$(AssemblyName).exe" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+  </Target>
+  <Target Name="IncludeRuntimeLicenses" AfterTargets="MoveRuntimeIntoAppFolder" Condition="'$(SelfContained)' == 'true'">
     <ItemGroup>
       <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
         Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"

@@ -31,7 +31,7 @@ public readonly record struct DesktopOptions(
     bool PointerShakeGlobe = true,
     bool SavePowerOnBattery = true,
     bool TaskbarSnow = true,
-    GiantFurStyle GiantFur = GiantFurStyle.White,
+    WalrusCoatStyle WalrusCoat = WalrusCoatStyle.Slate,
     IReadOnlyCollection<string>? SnowlessApps = null,
     int FrameRateLimit = 120,
     bool OverApps = false,
@@ -938,10 +938,10 @@ public sealed partial class DesktopHost : IDisposable
             runtime.Weather.Step(dt, dipW, dipH, wind, runtime.Bodies, pointer, isDraggingSnow,
                 options.Effect, options.Preset, reduceMotion, options.PointerShakeGlobe, runtime.Simulation, rainOverWindows: options.OverApps);
 
-            if (runtime.Weather.ConsumeCompletedSnowman() is { } snowmanPos)
-                _toys?.SpawnSnowmanAt(runtime.Screen, snowmanPos);
+            if (runtime.Weather.ConsumeCompletedFigure() is { } figurePos)
+                _toys?.SpawnSnowOwlAt(runtime.Screen, figurePos);
 
-            _toys?.UpdateScreen(runtime.Screen, runtime.Bodies, pointer, dt, reduceMotion, options.GiantFur);
+            _toys?.UpdateScreen(runtime.Screen, runtime.Bodies, pointer, dt, reduceMotion, options.WalrusCoat);
 
             if (usePlay) runtime.Play(this, pointer);
             else runtime.StopPlay();
@@ -1101,7 +1101,7 @@ public sealed partial class DesktopHost : IDisposable
         var active = anyVisible && _currentOptions.Enabled;
         _sound.SetLoopActive(AmbientSoundLoop.Rain, active && WeatherEngine.IsRainActive(_currentOptions.Effect));
         _sound.SetLoopActive(AmbientSoundLoop.Motor, active && anyPloughActive);
-        _sound.SetLoopActive(AmbientSoundLoop.Fire, active && (_toys?.HasActiveCabinFire == true));
+        _sound.SetLoopActive(AmbientSoundLoop.Fire, active && (_toys?.HasLitStove == true));
     }
 
     private void RebuildDisplays(Forms.Screen[]? currentScreens = null)

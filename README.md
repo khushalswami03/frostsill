@@ -10,7 +10,7 @@ Frostsill is based on [Snowy](https://github.com/soloiaros/snowy-mac) by soloiar
 
 - **Weather:** snow, rain, storms, leaves, petals and more, at three strengths, with wind
 - **Snow that settles:** drifts build up on window tops and the taskbar, and you can brush them off
-- **Toys:** place them on the desktop, throw them, resize them or drag them to another display
+- **Toys:** twelve windowsill toys to click, throw, resize or drag to another display, including a seal that peeks through the ice, a hedgehog that curls up, and curling stones that knock each other along
 - **Wallpapers:** ten scenes drawn by the app and two AI-generated pictures, or your own pictures
 - **Scenes:** pixel-art decorations and strings of lights that you arrange yourself
 - **Moods:** save your favorite weather, wind and sound settings together
@@ -33,6 +33,8 @@ cd windows
 dotnet publish Frostsill.Windows -c Release -r win-x64 --self-contained true -o ../build/frostsill-x64
 Copy-Item ../LICENSE ../build/frostsill-x64/LICENSE.txt
 ```
+
+Open `Frostsill.exe` in that folder. Everything it needs is in `App`, so keep the two together.
 
 Use `win-arm64` for Windows on Arm. Include `LICENSE.txt` whenever you share a build.
 

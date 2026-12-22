@@ -103,7 +103,7 @@ try {
             "-p:SatelliteResourceLanguages=en")
         Copy-Item (Join-Path $PSScriptRoot "../../LICENSE") (Join-Path $staging "LICENSE.txt")
         if ($signArguments.Count) {
-            foreach ($binary in @("Frostsill.exe", "Frostsill.dll", "Frostsill.Core.dll")) {
+            foreach ($binary in @("Frostsill.exe", "App/Frostsill.dll", "App/Frostsill.Core.dll")) {
                 Sign-Artifact (Join-Path $staging $binary)
             }
         }

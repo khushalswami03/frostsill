@@ -36,7 +36,7 @@ var cases = new (string Name, Action Run)[]
     ("window shake reversals shed snow and emit whoosh", WindowShakeShedsSnowAndEmitsWhoosh),
     ("pointer shake and explicit trigger launch snow-globe burst with sparkle", PointerShakeAndExplicitSnowGlobeBurst),
     ("snow plough traverses a ledge, carves snow, and emits motor/crunch cues", SnowPloughTraversesLedgeAndCarvesSnow),
-    ("rolling snowball grows and completes a snowman on the third ball", SnowballRollingAndThreeBallSnowmanCompletion),
+    ("rolling snowball grows and completes a figure on the third ball", SnowballRollingAndThreeBallFigureCompletion),
     ("depositSnow false deposits no snow and Clear mode stays melted at zero", DepositSnowFalseAndClearStayZero),
 };
 
@@ -697,7 +697,7 @@ static void SnowPloughTraversesLedgeAndCarvesSnow()
     Check(afterCap < beforeCap * 0.2f, $"Plough should carve ledge snow cleanly (before={beforeCap:F1}, after={afterCap:F1}).");
 }
 
-static void SnowballRollingAndThreeBallSnowmanCompletion()
+static void SnowballRollingAndThreeBallFigureCompletion()
 {
     var snow = new SnowSimulation(800, 600);
     var ground = new Body(2, new Vector2(0, 420), new Vector2(800, 120), BodyKind.Window);
@@ -718,15 +718,15 @@ static void SnowballRollingAndThreeBallSnowmanCompletion()
         engine.UpdateSnowballRoll(null, isDragging: false, snow, 1f / 60f);
         engine.DrainAudioCues(cues);
         if (ball < 2)
-            Check(engine.Snowball.StackedCount == ball + 1 && engine.CompletedSnowmanPosition is null,
+            Check(engine.Snowball.StackedCount == ball + 1 && engine.CompletedFigurePosition is null,
                 $"Expected stacked count {ball + 1} before third ball.");
         else
-            completed = engine.ConsumeCompletedSnowman();
+            completed = engine.ConsumeCompletedFigure();
     }
     Check(completed is not null && float.IsFinite(completed.Value.X) && float.IsFinite(completed.Value.Y),
-        "Third snowball drop must complete a snowman and return a finite position.");
-    Check(engine.Snowball.StackedCount == 0 && engine.ConsumeCompletedSnowman() is null,
-        "Consuming completed snowman must reset stack count and clear the event.");
+        "Third snowball drop must complete a figure and return a finite position.");
+    Check(engine.Snowball.StackedCount == 0 && engine.ConsumeCompletedFigure() is null,
+        "Consuming completed figure must reset stack count and clear the event.");
     Check(cues.Contains(WeatherAudioCue.Crunch) && cues.Contains(WeatherAudioCue.Plop) && cues.Contains(WeatherAudioCue.Pop),
         "Snowball rolling and stacking must emit Crunch, Plop, and Pop cues.");
 }
