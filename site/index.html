@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Frostsill: snow, toys and animals for your Windows 11 desktop</title>
+  <meta name="description" content="A free Windows 11 app that lets it snow on your desktop. Snow settles on your windows, you can roll and throw snowballs, and animals walk along the taskbar.">
+  <link rel="canonical" href="https://khushalswami03.github.io/frostsill/">
+  <meta name="theme-color" content="#12193a">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Frostsill">
+  <meta property="og:title" content="Frostsill: snow that lands on your windows">
+  <meta property="og:description" content="Snow, throwable snowballs, toys and animals for your Windows 11 desktop. Free and open source.">
+  <meta property="og:url" content="https://khushalswami03.github.io/frostsill/">
+  <meta property="og:image" content="https://khushalswami03.github.io/frostsill/img/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A snowy desktop with a dog, a cat, a snowman and a penguin standing on the taskbar">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <a class="brand" href="./"><img src="img/icon-150.webp" alt="" width="36" height="36">Frostsill</a>
+    <nav aria-label="Main">
+      <a class="wide" href="#weather">Weather</a>
+      <a class="wide" href="#toys">Toys</a>
+      <a class="wide" href="#snowballs">Snowballs</a>
+      <a class="wide" href="#questions">Questions</a>
+      <a href="https://github.com/khushalswami03/frostsill">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <picture>
+        <source media="(max-aspect-ratio: 4/5)" srcset="img/hero-tall.webp" width="1080" height="1920">
+        <img class="hero-scene" src="img/hero-mid.webp" srcset="img/hero-mid.webp 1440w, img/hero-wide.webp 2560w" sizes="100vw" width="2560" height="1440" alt="" fetchpriority="high">
+      </picture>
+
+      <div class="hero-inner">
+        <div class="hero-text">
+          <h1 id="hero-title">Snow that lands on your windows</h1>
+          <p>Frostsill makes it snow on your Windows 11 desktop. It piles up on whatever you have open, and you can roll it, throw it and build with it.</p>
+        </div>
+
+        <div class="win" id="window">
+          <div class="win-bar"><img src="img/icon-150.webp" alt="" width="18" height="18">Frostsill 0.1.0 preview</div>
+          <div class="win-body">
+            <a class="button" href="https://github.com/khushalswami03/frostsill/releases/download/v0.1.0/Frostsill-Setup-x64.exe">Download for Windows 11</a>
+            <p>For most PCs, 56 MB. Free and open source.</p>
+            <p><a href="https://github.com/khushalswami03/frostsill/releases/download/v0.1.0/Frostsill-Setup-arm64.exe">Download for Arm PCs</a> (49 MB)</p>
+            <p><a href="#install">How to install it</a></p>
+            <p id="elsewhere" hidden>To install it, open this page on a Windows 11 PC.</p>
+          </div>
+        </div>
+      </div>
+
+      <canvas id="snow" aria-hidden="true"></canvas>
+
+      <div class="hero-foot">
+        <p class="hint" id="hint" hidden>Press on the snow and drag sideways to roll a snowball. Let go while moving to throw it.</p>
+        <button type="button" class="quiet" data-pause="snow" hidden>Pause snow</button>
+      </div>
+    </section>
+
+    <section class="block" id="weather" aria-labelledby="weather-title">
+      <div class="lead">
+        <h2 id="weather-title">Pick the weather, then the view</h2>
+        <p>Ten kinds of weather at three strengths, with wind you steer yourself. Ten wallpapers that the app draws to fit your screen, two more made with AI, or any picture of your own.</p>
+      </div>
+
+      <div class="stage">
+        <figure>
+          <div class="stage-view">
+            <img id="scene" src="img/scene-midnight-avenue.webp" alt="A snowy city street under warm lamps" width="1600" height="900" loading="lazy" decoding="async">
+            <canvas id="sky" aria-hidden="true"></canvas>
+            <button type="button" class="quiet on-scene" data-pause="weather" hidden>Pause weather</button>
+          </div>
+          <figcaption>The wallpapers are the app's own. The weather here is a small sketch of it, made for this page.</figcaption>
+        </figure>
+
+        <form class="controls" id="controls" hidden>
+          <fieldset class="chips">
+            <legend>Weather</legend>
+            <label class="chip"><input type="radio" name="weather" value="snow"><span>Snow</span></label>
+            <label class="chip"><input type="radio" name="weather" value="rain" checked><span>Rain</span></label>
+            <label class="chip"><input type="radio" name="weather" value="storm"><span>Storm</span></label>
+            <label class="chip"><input type="radio" name="weather" value="leaves"><span>Leaves</span></label>
+            <label class="chip"><input type="radio" name="weather" value="petals"><span>Petals</span></label>
+            <label class="chip"><input type="radio" name="weather" value="fireflies"><span>Fireflies</span></label>
+            <label class="chip"><input type="radio" name="weather" value="meteors"><span>Meteors</span></label>
+            <label class="chip"><input type="radio" name="weather" value="mist"><span>Mist</span></label>
+            <label class="chip"><input type="radio" name="weather" value="cloud"><span>Cloud</span></label>
+            <label class="chip"><input type="radio" name="weather" value="clear"><span>Clear</span></label>
+          </fieldset>
+          <fieldset class="chips">
+            <legend>Strength</legend>
+            <label class="chip"><input type="radio" name="strength" value="0.5"><span>Gentle</span></label>
+            <label class="chip"><input type="radio" name="strength" value="1" checked><span>Steady</span></label>
+            <label class="chip"><input type="radio" name="strength" value="1.9"><span>Heavy</span></label>
+          </fieldset>
+          <fieldset class="thumbs">
+            <legend>Wallpaper</legend>
+            <label class="thumb"><input type="radio" name="scene" value="frozen-falls" data-about="A waterfall stopped mid-drop between snowy cliffs"><img src="img/scene-frozen-falls-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Frozen Falls</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="glacier-hall" data-about="Morning light at the mouth of a blue ice cave"><img src="img/scene-glacier-hall-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Glacier Hall</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="winter-beacon" data-about="A lighthouse sweeping its beam over a cold sea"><img src="img/scene-winter-beacon-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Winter Beacon</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="midnight-avenue" data-about="A snowy city street under warm lamps" checked><img src="img/scene-midnight-avenue-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Midnight Avenue</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="quiet-bamboo" data-about="Snow resting on bamboo in a misty grove"><img src="img/scene-quiet-bamboo-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Quiet Bamboo</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="iceberg-bay" data-about="Blue icebergs drifting in still water"><img src="img/scene-iceberg-bay-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Iceberg Bay</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="night-train" data-about="A lit train crossing a stone viaduct"><img src="img/scene-night-train-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Night Train</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="windmill-dusk" data-about="Windmills beside a frozen canal at sunset"><img src="img/scene-windmill-dusk-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Windmill Dusk</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="turning-stars" data-about="Star trails above a summit observatory"><img src="img/scene-turning-stars-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Turning Stars</span></label>
+            <label class="thumb"><input type="radio" name="scene" value="frost-ferns" data-about="Frost growing across a window at night"><img src="img/scene-frost-ferns-thumb.webp" alt="" width="320" height="180" loading="lazy" decoding="async"><span>Frost Ferns</span></label>
+          </fieldset>
+        </form>
+      </div>
+    </section>
+
+    <section class="pets" id="animals" aria-labelledby="animals-title">
+      <div class="lead">
+        <h2 id="animals-title">Five animals live on your taskbar</h2>
+        <p>They walk on top of the snow, notice your pointer and take naps. Click one to hear it.</p>
+      </div>
+      <ul class="animals">
+          <li><button type="button" class="animal" data-animal="dog"><span class="sprite sprite-dog" aria-hidden="true"></span><span class="animal-name"><span class="sr">Hear the </span>Dog</span></button></li>
+          <li><button type="button" class="animal" data-animal="cat"><span class="sprite sprite-cat" aria-hidden="true"></span><span class="animal-name"><span class="sr">Hear the </span>Cat</span></button></li>
+          <li><button type="button" class="animal" data-animal="penguin"><span class="sprite sprite-penguin" aria-hidden="true"></span><span class="animal-name"><span class="sr">Hear the </span>Penguin</span></button></li>
+          <li><button type="button" class="animal" data-animal="duck"><span class="sprite sprite-duck" aria-hidden="true"></span><span class="animal-name"><span class="sr">Hear the </span>Duck</span></button></li>
+          <li><button type="button" class="animal" data-animal="sheep"><span class="sprite sprite-sheep" aria-hidden="true"></span><span class="animal-name"><span class="sr">Hear the </span>Sheep</span></button></li>
+      </ul>
+    </section>
+
+    <section class="sill" id="toys" aria-labelledby="toys-title">
+      <div class="lead">
+        <h2 id="toys-title">Twelve toys for the windowsill</h2>
+        <p>Put them anywhere. Throw them, resize them or drag them to another screen.</p>
+      </div>
+      <ul class="toys">
+          <li><div class="perch"><img src="img/toy-seal.webp" alt="" width="123" height="69" loading="lazy" decoding="async"></div><h3>Peekaboo Seal</h3><p>Pops up through the ice. Click to say hello.</p></li>
+          <li><div class="perch"><img src="img/toy-hedgehog.webp" alt="" width="85" height="58" loading="lazy" decoding="async"></div><h3>Bobble Hedgehog</h3><p>Curls up if startled. Click to make it roll.</p></li>
+          <li><div class="perch"><img src="img/toy-stove.webp" alt="" width="83" height="111" loading="lazy" decoding="async"></div><h3>Kettle Stove</h3><p>Click to light the stove and boil the kettle.</p></li>
+          <li><div class="perch"><img src="img/toy-snow-owl.webp" alt="" width="81" height="106" loading="lazy" decoding="async"></div><h3>Snow Owl</h3><p>Click to change its hat, scarf and eyes.</p></li>
+          <li><div class="perch"><img src="img/toy-aurora-jar.webp" alt="" width="54" height="83" loading="lazy" decoding="async"></div><h3>Aurora Jar</h3><p>Click to wake or rest the tiny aurora inside.</p></li>
+          <li><div class="perch"><img src="img/toy-walrus.webp" alt="" width="135" height="94" loading="lazy" decoding="async"></div><h3>Walrus</h3><p>Waves, naps and tosses fish to a puffin.</p></li>
+          <li><div class="perch"><img src="img/toy-puffin.webp" alt="" width="76" height="82" loading="lazy" decoding="async"></div><h3>Puffin</h3><p>Plays catch with a nearby walrus.</p></li>
+          <li><div class="perch"><img src="img/toy-chimes.webp" alt="" width="99" height="126" loading="lazy" decoding="async"></div><h3>Icicle Chimes</h3><p>Click to set the icicles ringing.</p></li>
+          <li><div class="perch"><img src="img/toy-curling-stone.webp" alt="" width="71" height="50" loading="lazy" decoding="async"></div><h3>Curling Stone</h3><p>Click to glide, or knock one into another.</p></li>
+          <li><div class="perch"><img src="img/toy-balloon.webp" alt="" width="85" height="121" loading="lazy" decoding="async"></div><h3>Drift Balloon</h3><p>Floats near the top. Click to fire the burner.</p></li>
+          <li><div class="perch"><img src="img/toy-yarn-ball.webp" alt="" width="48" height="48" loading="lazy" decoding="async"></div><h3>Yarn Ball</h3><p>Flick it. The dog fetches and the cat bats it.</p></li>
+          <li><div class="perch"><img src="img/toy-paper-crane.webp" alt="" width="103" height="66" loading="lazy" decoding="async"></div><h3>Paper Crane</h3><p>Click to flap, or flick for a slow glide.</p></li>
+      </ul>
+    </section>
+
+    <section class="block" id="snowballs" aria-labelledby="snowballs-title">
+      <div class="lead">
+        <h2 id="snowballs-title">How to build a snowman</h2>
+        <p>Choose Snowball in the app, or hold Ctrl+Alt while you do this.</p>
+      </div>
+      <ol class="steps">
+        <li><div class="perch"><img class="ball-s" src="img/toy-snowball.webp" alt="" width="138" height="138" loading="lazy"></div><h3>Roll</h3><p>Press on settled snow and drag sideways. The ball grows as it rolls.</p></li>
+        <li><div class="perch"><img class="ball-m" src="img/toy-snowball.webp" alt="" width="138" height="138" loading="lazy"></div><h3>Throw it, or keep it</h3><p>Let go while moving to throw it. Stop first, and it stays where you put it.</p></li>
+        <li><div class="perch"><img class="man-s" src="img/snowman-0.webp" alt="" width="362" height="485" loading="lazy"></div><h3>Stack two</h3><p>Drop one ball on another and they become a snowman. Click him to change his outfit.</p></li>
+        <li><div class="perch"><img class="man-l" src="img/snowman-1.webp" alt="" width="362" height="434" loading="lazy"></div><h3>Keep going</h3><p>Every ball you add makes him bigger, up to about this size on your screen.</p></li>
+      </ol>
+    </section>
+
+    <section class="block" id="work" aria-labelledby="work-title">
+      <div class="work">
+        <div>
+          <h2 id="work-title">You can still get things done</h2>
+          <ul class="facts">
+            <li><strong>Clicks pass through.</strong> Snow falls over your apps without getting in the way of the mouse.</li>
+            <li><strong>Snow never takes over.</strong> A small snow machine drives past and clears it once it's as tall as the machine.</li>
+            <li><strong>Pause any time.</strong> Click the snowflake near the clock.</li>
+            <li><strong>Leave some apps alone.</strong> List any app you want kept clear. Full-screen apps are left alone unless you say otherwise.</li>
+            <li><strong>Save a mood.</strong> Keep a mix of weather, wind and sound, and bring it back with one click.</li>
+            <li><strong>Easier on the battery.</strong> Animation is limited to 60 frames a second when you're unplugged.</li>
+          </ul>
+        </div>
+        <figure><img src="img/controls.webp" alt="Frostsill's Weather page, with saved moods, ten kinds of weather, three strengths and a row of desktop tools" width="1200" height="875" loading="lazy" decoding="async"></figure>
+      </div>
+    </section>
+
+    <section class="night" id="install" aria-labelledby="install-title">
+      <div class="lead">
+        <h2 id="install-title">Install it in three steps</h2>
+        <p>You need a 64-bit PC with Windows 11.</p>
+      </div>
+      <ol class="install">
+        <li><h3>Download the setup file</h3><p>Most PCs need the first one. If yours has an Arm processor, take the second.</p>
+          <p class="links"><a class="button" href="https://github.com/khushalswami03/frostsill/releases/download/v0.1.0/Frostsill-Setup-x64.exe">Download for Windows 11</a> <a href="https://github.com/khushalswami03/frostsill/releases/download/v0.1.0/Frostsill-Setup-arm64.exe">Download for Arm PCs</a></p></li>
+        <li><h3>Open it</h3><p>Windows will probably say it protected your PC, because this preview isn't signed yet. If you downloaded it from this page, choose <b>More info</b>, then <b>Run anyway</b>.</p></li>
+        <li><h3>Find the snowflake</h3><p>It sits near the clock. If you can't see it, look under the up arrow. Click it to choose your weather and add toys.</p></li>
+      </ol>
+    </section>
+
+    <section class="block" id="questions" aria-labelledby="questions-title">
+      <div class="lead"><h2 id="questions-title">Questions</h2></div>
+      <div class="faq">
+        <details><summary>Is it really free?</summary><p>Yes. There's nothing to buy and no account to make. The code is open source under the MIT license.</p></details>
+        <details><summary>Why does Windows warn me about it?</summary><p>Windows warns about apps that aren't signed and that few people have downloaded. Frostsill is both. The <a href="https://github.com/khushalswami03/frostsill/releases/tag/v0.1.0">release page</a> has a checksum for each setup file, so you can confirm yours wasn't changed.</p></details>
+        <details><summary>Does it collect anything about me?</summary><p>No. Your settings, toys and scenes stay on your PC, and this version never checks for updates. New versions will appear on the <a href="https://github.com/khushalswami03/frostsill/releases">releases page</a>.</p></details>
+        <details><summary>How do I turn it off or remove it?</summary><p>Click the snowflake near the clock to pause it, or choose Quit Frostsill. To remove it, open Windows Settings, go to Apps, then Installed apps, find Frostsill and choose Uninstall.</p></details>
+        <details><summary>Does it work on a Mac or on Windows 10?</summary><p>No. Frostsill is made for Windows 11 only.</p></details>
+        <details><summary>Something isn't working. What should I do?</summary><p>This is an early preview, so some rough edges are likely. <a href="https://github.com/khushalswami03/frostsill/issues">Report the problem on GitHub</a> and say what you did and what happened.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="foot">
+      <p><strong>Frostsill</strong> is created by KKS and shared under the <a href="https://github.com/khushalswami03/frostsill/blob/main/LICENSE">MIT license</a>. It is based in part on the open-source project <a href="https://github.com/soloiaros/snowy-mac">Snowy</a>, and isn't affiliated with or endorsed by it.</p>
+      <p>The animal sounds on this page are trimmed and cleaned-up recordings. The penguin is from <a href="https://doi.org/10.1038/srep17255">Favaro and others, Scientific Reports, 2015</a>, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The duck is made in code. The app icon was made with AI. <a href="https://github.com/khushalswami03/frostsill/blob/main/CREDITS.md">All credits</a></p>
+      <p>This site sets no cookies and has no trackers. It's hosted by GitHub Pages.</p>
+    </div>
+  </footer>
+</body>
+</html>

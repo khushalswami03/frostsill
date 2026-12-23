@@ -26,6 +26,10 @@ The duck is made in code. The same credits come with the app in `Licenses/animal
 
 The app icon, the installer picture, and the Frozen River and Sunrise Hills wallpapers were made with Google Flow, an AI image generator, then cropped and resized. The simplified snowflake used at small icon sizes was drawn separately to match.
 
+## Website
+
+The website uses the fonts [Bagel Fat One](https://github.com/JAMO-TYPEFACE/BagelFat) and [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), both under the SIL Open Font License. The license is in `site/fonts/LICENSE.txt`.
+
 ## Open-source parts
 
 Frostsill is based in part on [Snowy](https://github.com/soloiaros/snowy-mac), used under the MIT license. The parts that come from it include much of the snow physics and desktop overlay, the scene editor, the installer scripts, and the pixel-art decorations and their presets. Those parts are copyright (c) 2026 Yaroslav Solovev. That notice and the license text are in [LICENSE](LICENSE) and must stay in every copy.

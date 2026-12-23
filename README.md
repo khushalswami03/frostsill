@@ -4,6 +4,8 @@ Created by **KKS**.
 
 Interactive winter weather for the Windows 11 desktop. Snow settles on your windows and taskbar, toys live on your screen, and the whole thing can be paused from the tray.
 
+**Website:** [khushalswami03.github.io/frostsill](https://khushalswami03.github.io/frostsill/)
+
 ![Frostsill on a sample desktop: snow on a window and the taskbar, with a dog, cat, snowman, penguin and other toys](docs/desktop.png)
 
 > This is an early preview, free and open source.
@@ -73,6 +75,16 @@ dotnet run --configuration Release --project Frostsill.Windows.Tests
 ```
 
 Add `-- --live` to the second test command to include checks that draw on your desktop.
+
+## Website
+
+The website is plain HTML, CSS and JavaScript in `site`, with nothing to build. To see it on your PC:
+
+```powershell
+python -m http.server 4178 --directory site
+```
+
+Then open `http://localhost:4178`. Uploading a change in `site` to `main` publishes it. After a new release, update the version, file sizes and download links in `site/index.html`.
 
 ## Installers
 
