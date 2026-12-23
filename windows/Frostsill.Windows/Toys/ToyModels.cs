@@ -21,7 +21,9 @@ public enum ToyKind
     Cat,
     Penguin,
     Duck,
-    Sheep
+    Sheep,
+    Snowman,
+    Snowball
 }
 
 public enum WalrusCoatStyle
@@ -134,6 +136,7 @@ public sealed class PlacedToy
     public const float MinScale = 0.5f;
     public const float MaxScale = 2.0f;
     public const int SnowOwlVariantCount = 27;
+    public const int SnowmanVariantCount = 4;
 
     public Guid Id { get; set; }
     public ToyKind Kind { get; set; }
@@ -173,6 +176,7 @@ public sealed class PlacedToy
         if (AnchorBodyId is <= 0) AnchorBodyId = null;
         if (StyleVariant < 0 || StyleVariant > 1024) StyleVariant = 0;
         if (Kind == ToyKind.SnowOwl) StyleVariant %= SnowOwlVariantCount;
+        if (Kind == ToyKind.Snowman) StyleVariant %= SnowmanVariantCount;
         return true;
     }
 }
@@ -229,7 +233,9 @@ internal static class ToyCatalog
         new(ToyKind.Cat, "Cat", "Naps, prowls and bats yarn. Click to hear it meow", 90, 68),
         new(ToyKind.Penguin, "Penguin", "Waddles after your pointer. Click to hear it honk", 56, 72),
         new(ToyKind.Duck, "Duck", "Follows along behind you. Click to hear it quack", 66, 56),
-        new(ToyKind.Sheep, "Sheep", "Grazes quietly and startles easily. Click to hear it baa", 88, 66)
+        new(ToyKind.Sheep, "Sheep", "Grazes quietly and startles easily. Click to hear it baa", 88, 66),
+        new(ToyKind.Snowman, "Snowman", "Put more snowballs on him and he grows. Click to change his outfit", 72, 92),
+        new(ToyKind.Snowball, "Snowball", "Throw it, or put it on another one to start a snowman", 34, 34)
     ];
 
     internal static ToyCatalogEntry Get(ToyKind kind)
@@ -373,6 +379,11 @@ public sealed class RuntimeToy
     public SparkleBurst[] Sparkles { get; } = new SparkleBurst[MaxSparkles];
     public int SparkleCount { get; internal set; }
 
+    // Snowballs: a thrown one bursts on impact, one that was put down can join another
+    internal bool Thrown { get; set; }
+    /// <summary>It burst or joined a snowman during this frame.</summary>
+    internal bool IsGone { get; set; }
+
     // Snow Owl customization slots
     public int HatStyle => Math.Abs(StyleVariant) % 3;
     public int ScarfStyle => (Math.Abs(StyleVariant) / 3) % 3;
@@ -462,6 +473,8 @@ public sealed class RuntimeToy
         target.VoiceTimer = VoiceTimer;
         target.Stride = Stride;
         target.SnowLift = SnowLift;
+        target.Thrown = Thrown;
+        target.IsGone = IsGone;
 
         target.SparkleCount = SparkleCount;
         if (SparkleCount > 0) Array.Copy(Sparkles, target.Sparkles, SparkleCount);

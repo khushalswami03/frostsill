@@ -94,8 +94,12 @@ public sealed partial class DesktopHost
         private bool moved;
         private long sampled;
         private Guid? hover;
+        private Vector2? handful;
+        private const double HandfulRadius = 44;
         internal IntPtr Handle { get; private set; }
         internal bool Dragging => held.HasValue;
+        /// <summary>The button went down on snow, so the desktop is rolling a ball under the pointer.</summary>
+        internal bool GrabbingSnow { get; private set; }
 
         internal ToyPlayWindow(DesktopHost host, DesktopScreen screen, ToyEngine toys)
         {
@@ -149,11 +153,13 @@ public sealed partial class DesktopHost
             return pen;
         }
 
-        internal void Refresh(Geometry allowed, int areaVersion, Vector2? pointer)
+        internal void Refresh(Geometry allowed, int areaVersion, Vector2? pointer, Vector2? snow)
         {
             if (held.HasValue) Sample(pointer);
             toys.SnapshotScreen(screen, items);
-            if (items.Count == 0 && !held.HasValue) { Suspend(); return; }
+            if (items.Count == 0 && !held.HasValue && snow is null && !GrabbingSnow) { Suspend(); return; }
+            var reachChanged = handful != snow;
+            handful = snow;
             area = allowed;
             hover = held ?? (pointer is { } pt ? toys.HitTest(screen, pt) : null);
             var justShown = false;
@@ -165,7 +171,7 @@ public sealed partial class DesktopHost
                 justShown = true;
             }
             var signature = ComputePlaySignature(items, hover, areaVersion, allowed.Bounds);
-            if (justShown || NeedsPlayRepaint(lastSignature, signature))
+            if (justShown || reachChanged || NeedsPlayRepaint(lastSignature, signature))
             {
                 lastSignature = signature;
                 InvalidateVisual();
@@ -181,13 +187,20 @@ public sealed partial class DesktopHost
             }
             CancelInteraction();
             lastSignature = null;
+            handful = null;
             if (IsVisible) Hide();
+        }
+
+        internal void LetGoOfSnow()
+        {
+            if (GrabbingSnow) CancelInteraction();
         }
 
         private void CancelInteraction()
         {
             var id = held;
             held = null;
+            GrabbingSnow = false;
             activeScreen = screen;
             if (id.HasValue) toys.EndDrag(id.Value);
             if (IsMouseCaptured) ReleaseMouseCapture();
@@ -196,8 +209,10 @@ public sealed partial class DesktopHost
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc);
-            if (area is null || items.Count == 0) return;
+            if (area is null || (items.Count == 0 && handful is null)) return;
             dc.PushClip(area);
+            if (handful is { } spot)
+                dc.DrawEllipse(TargetFill, null, new Point(spot.X, spot.Y), HandfulRadius, HandfulRadius);
             foreach (var item in items)
             {
                 var box = item.HitBounds;
@@ -211,16 +226,27 @@ public sealed partial class DesktopHost
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
-            var point = e.GetPosition(this);
-            if (held.HasValue || area?.FillContains(point) != true ||
-                !toys.BeginDrag(screen, Position(point), out var id)) return;
+            if (Press(e.GetPosition(this))) e.Handled = true;
+        }
+
+        /// <summary>Picks up the toy, or the snow, at this spot.</summary>
+        internal bool Press(Point point)
+        {
+            if (held.HasValue || GrabbingSnow || area?.FillContains(point) != true) return false;
+            if (!toys.BeginDrag(screen, Position(point), out var id))
+            {
+                if (handful is not { } spot || Vector2.Distance(spot, Position(point)) > HandfulRadius) return false;
+                GrabbingSnow = true;
+                if (!CaptureMouse()) CancelInteraction();
+                return true;
+            }
             held = id;
             activeScreen = screen;
             start = Position(point);
             moved = false;
             sampled = Stopwatch.GetTimestamp();
             if (!CaptureMouse()) CancelInteraction();
-            e.Handled = true;
+            return true;
         }
 
         protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
@@ -269,6 +295,13 @@ public sealed partial class DesktopHost
             menu.Items.Add(ScaleMenuItem("Large", ToyCatalog.LargeScale, closest == ToyCatalog.LargeScale, toyId, friendlyName));
             menu.Items.Add(new Separator());
 
+            if (kind == ToyKind.Snowball)
+            {
+                menu.Items.Add(ShapeMenuItem("Shape into a snowman", ToyKind.Snowman, toyId));
+                menu.Items.Add(ShapeMenuItem("Shape into a snow owl", ToyKind.SnowOwl, toyId));
+                menu.Items.Add(new Separator());
+            }
+
             var remove = new MenuItem { Header = "Remove" };
             AutomationProperties.SetName(remove, $"Remove {friendlyName}");
             remove.Click += (_, _) => toys.Remove(toyId);
@@ -286,6 +319,13 @@ public sealed partial class DesktopHost
             };
             activeMenu = menu;
             menu.IsOpen = true;
+        }
+
+        private MenuItem ShapeMenuItem(string label, ToyKind figure, Guid toyId)
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => toys.ShapeSnowball(toyId, figure);
+            return item;
         }
 
         private MenuItem ScaleMenuItem(string label, float presetScale, bool isChecked, Guid toyId, string friendlyName)
@@ -341,6 +381,13 @@ public sealed partial class DesktopHost
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
+            if (GrabbingSnow)
+            {
+                // The desktop sees the button come up and lets go of the ball.
+                CancelInteraction();
+                e.Handled = true;
+                return;
+            }
             if (held is not { } id) return;
             var clickScreen = activeScreen;
             var clickPoint = Position(e.GetPosition(this));

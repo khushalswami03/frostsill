@@ -30,7 +30,7 @@ internal static class ToyPlayChecks
             TestContact(New(), ToyKind.PaperCrane, ToyAudioCue.Pop);
             Console.WriteLine("PASS A rolling yarn ball can ring, nudge and wake other toys without repeated triggers");
             foreach (var kind in Enum.GetValues<ToyKind>()) TestKinds(New(), kind);
-            Console.WriteLine("PASS All 17 toys share their visible hit area, accept drag, and keep stationary props and the balloon in place");
+            Console.WriteLine("PASS All 19 toys share their visible hit area, accept drag, and keep stationary props and the balloon in place");
             TestCharacters(New);
             Console.WriteLine("PASS Stones knock stones, the hedgehog curls up, the crane glides, the balloon rises, the seal answers and the walrus throws a fish");
             TestScale(folder.FullName);

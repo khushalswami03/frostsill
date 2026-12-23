@@ -164,6 +164,32 @@ public sealed class SnowSimulation
         return removed;
     }
 
+    /// <summary>Puts the snow of a broken snowball back on the ground as a small soft heap.</summary>
+    public float AddGroundSnow(float centerX, float halfWidth, float amount)
+    {
+        if (!float.IsFinite(centerX) || !float.IsFinite(halfWidth) || halfWidth <= 0 ||
+            !float.IsFinite(amount) || amount <= 0) return 0;
+        // The parabola below has an area of 4/3 of its peak times its half width.
+        var peak = MathF.Min(amount, 4000f) * 0.75f / halfWidth;
+        var added = 0f;
+        foreach (var surface in _surfaces)
+        {
+            if (!surface.IsGround) continue;
+            var left = surface.Body?.Left ?? 0;
+            for (var i = 0; i < surface.Heights.Length; i++)
+            {
+                var t = (left + i * surface.Spacing - centerX) / halfWidth;
+                if (!surface.Exposed[i] || t * t >= 1f) continue;
+                var target = surface.Heights[i] + peak * (1f - t * t);
+                if (_groundDepthLimit > 0) target = MathF.Min(target, MathF.Max(surface.Heights[i], _groundDepthLimit));
+                added += (target - surface.Heights[i]) * surface.Spacing;
+                surface.Heights[i] = target;
+            }
+        }
+        if (added > 0) UpdateProfileView();
+        return added;
+    }
+
     /// <summary>Provide current visible physical supports. Stable IDs preserve their snow when they move.</summary>
     public void SetBodies(IReadOnlyList<Body> bodies)
     {
@@ -485,10 +511,9 @@ public sealed class SnowSimulation
             {
                 var h = surface.Heights[i];
                 if (h <= Epsilon || !surface.Exposed[i]) continue;
-                var local = i * surface.Spacing;
-                var sample = new Vector2(left + local, surface.BaseY(local) - h * 0.5f);
-                if (Vector2.DistanceSquared(sample, center) > radiusSquared) continue;
-                var removed = MathF.Min(h, MathF.Max(1.2f, h * 0.55f));
+                if (ColumnDistanceSquared(surface, i, left, center) > radiusSquared) continue;
+                // Take a layer at a time, so a ball leaves a groove in deep snow and not a trench.
+                var removed = MathF.Min(h, Math.Clamp(h * 0.55f, 1.2f, 2.5f));
                 surface.Heights[i] = h - removed;
                 gathered += removed * surface.Spacing;
             }
@@ -510,10 +535,10 @@ public sealed class SnowSimulation
     }
     public float TotalLooseMass => _looseSnow.TotalMass;
 
-    public bool HasSnowNear(Vector2 center, float radius = 28f)
+    public bool HasSnowNear(Vector2 center, float radius = 28f, bool settledOnly = false)
     {
         if (!IsFinite(center) || !float.IsFinite(radius) || radius <= 0f) return false;
-        if (_looseSnow.HasMassNear(center, radius, 0.01f)) return true;
+        if (!settledOnly && _looseSnow.HasMassNear(center, radius, 0.01f)) return true;
         var radiusSquared = radius * radius;
         for (var s = 0; s < _surfaces.Count; s++)
         {
@@ -526,12 +551,19 @@ public sealed class SnowSimulation
             {
                 var h = surface.Heights[i];
                 if (h <= 0.01f || !surface.Exposed[i]) continue;
-                var local = i * surface.Spacing;
-                var sample = new Vector2(left + local, surface.BaseY(local) - h * 0.5f);
-                if (Vector2.DistanceSquared(sample, center) <= radiusSquared) return true;
+                if (ColumnDistanceSquared(surface, i, left, center) <= radiusSquared) return true;
             }
         }
         return false;
+    }
+
+    // Measures to the nearest part of the snow. Its middle can be far from the top of a deep bank.
+    private static float ColumnDistanceSquared(SurfaceState surface, int index, float left, Vector2 point)
+    {
+        var local = index * surface.Spacing;
+        var bottom = surface.BaseY(local);
+        var nearest = new Vector2(left + local, Math.Clamp(point.Y, bottom - surface.Heights[index], bottom));
+        return Vector2.DistanceSquared(nearest, point);
     }
 
     // With weather over apps, the ground snow is drawn in front of every window, so windows

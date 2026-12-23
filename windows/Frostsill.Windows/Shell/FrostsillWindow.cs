@@ -16,6 +16,8 @@ namespace Frostsill.Windows.Shell;
 internal static class FrostsillWindow
 {
     internal const string VersionLabel = "0.1.0 preview";
+    internal const string SnowballPath = "M 14,6 A 7,7 0 1 0 14.01,6 Z M 2,9 L 5,9 M 1,13 L 4.5,13 M 2,17 L 5,17";
+    internal const string SnowmanPath = "M 12,3 A 4,4 0 1 0 12.01,3 Z M 12,11 A 5.2,5.2 0 1 0 12.01,11 Z M 7,14 L 3,11.5 M 17,14 L 21,11.5";
     internal const string PawPath = "M12 12 C8 12 5 16 6 19 C7 22 10 20 12 20 C14 20 17 22 18 19 C19 16 16 12 12 12 Z M4 9 A2 2.4 0 1 0 4.01 9 Z M9 4 A2 2.6 0 1 0 9.01 4 Z M15 4 A2 2.6 0 1 0 15.01 4 Z M20 9 A2 2.4 0 1 0 20.01 9 Z";
     internal const string OverAppsPath = "M 3,8.5 L 12,3.5 L 21,8.5 L 12,13.5 Z M 3,13 L 12,18 L 21,13 M 3,17.5 L 12,22 L 21,17.5";
 
@@ -198,7 +200,8 @@ internal static class FrostsillWindow
         content.Children.Add(Group("Weather and toys",
         [
             (Interface.SparklePath, "Change the weather", "Pick an effect and intensity in Weather. Clear skies gradually melt snow. Snow settles above the taskbar and on smaller windows. When it is as deep as the snow machine is tall, the machine clears it. Clear snow (Sweep in the tray) removes it immediately. Pause freezes the desktop effects."),
-            (Interface.SnowflakePath, "Build a snow owl", "Choose Shovel or hold Alt and drag over the desktop to roll a snowball. Drop three large balls to build a snow owl."),
+            (SnowballPath, "Throw snowballs", "Choose Snowball in Weather, press on the snow above the taskbar and drag to roll a ball. Let go while moving to throw it, or stop first to put it down and throw it later. While Snowball is chosen, snow in front of an app catches your clicks, so switch back to Glove when you are done. Holding Ctrl+Alt does the same with any tool."),
+            (SnowmanPath, "Build a snowman", "Put one snowball on another to make a small snowman. Put more on him and he grows. Click him to change his outfit. Right-click a snowball to shape it into a snowman or a snow owl."),
             (OverAppsPath, "Work under the weather", "Over apps keeps weather and toys visible as you work. Click through to type or scroll. Hold Ctrl+Alt to play with toys without leaving your app. Adjust opacity and app exclusions in Settings. Pause hides the overlay."),
             (PawPath, "Keep an animal", "Place a dog, cat, penguin, duck or sheep. They wander along the snow, notice your pointer and nap. Hold Ctrl+Alt and click one to hear it. Dogs and cats chase the yarn ball. A second animal of the same kind gets a different coat."),
             (Interface.TreePath, "Play with toys", "Pick a toy, then hold Ctrl+Alt or switch on Play with toys. Click or drag the toy without leaving your app. Release a fast drag to toss the yarn ball, curling stone or an animal. Roll the yarn into the icicle chimes, or knock one curling stone into another."),

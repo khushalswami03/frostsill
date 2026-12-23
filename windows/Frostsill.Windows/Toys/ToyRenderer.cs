@@ -285,6 +285,8 @@ public static partial class ToyRenderer
             case ToyKind.Balloon: DrawBalloon(dc, 0.8f); break;
             case ToyKind.YarnBall: DrawYarnBall(dc, 0.4f); break;
             case ToyKind.SnowOwl: DrawSnowOwl(dc, 0, 0, 0, 0f); break;
+            case ToyKind.Snowman: DrawSnowman(dc, 0, false); break;
+            case ToyKind.Snowball: DrawSnowball(dc, 0f); break;
             case ToyKind.PaperCrane: DrawPaperCrane(dc, 0f, 0f, 1f); break;
             case ToyKind.Walrus: DrawWalrus(dc, coat, PairState.Wave, 0.8f, false); break;
             case ToyKind.Puffin: DrawPuffin(dc, PairState.Wave, 0.8f, false); break;
@@ -325,6 +327,8 @@ public static partial class ToyRenderer
             case ToyKind.Balloon: DrawBalloon(dc, rt.Burner); break;
             case ToyKind.YarnBall: DrawYarnBall(dc, rt.AnimPhase); break;
             case ToyKind.SnowOwl: DrawSnowOwl(dc, rt.HatStyle, rt.ScarfStyle, rt.FaceStyle, rt.AnimPhase); break;
+            case ToyKind.Snowman: DrawSnowman(dc, rt.StyleVariant, rt.AnimPhase % 4.6f < 0.13f); break;
+            case ToyKind.Snowball: DrawSnowball(dc, rt.RollAngle); break;
             case ToyKind.PaperCrane: DrawPaperCrane(dc, rt.FlapStrength, rt.FlapPhase, rt.Alertness); break;
             case ToyKind.Walrus: DrawWalrus(dc, rt.WalrusCoat, rt.PairState, rt.WavePhase, rt.IsBlinking); break;
             case ToyKind.Puffin: DrawPuffin(dc, rt.PairState, rt.WavePhase, rt.IsBlinking); break;

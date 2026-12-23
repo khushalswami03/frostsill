@@ -8,7 +8,7 @@ namespace Frostsill.Core;
 /// </summary>
 public enum BodyKind { Window, Taskbar, Search, Decoration, Cover }
 public enum Snowfall { Light, Steady, Flurry }
-public enum SnowTool { Glove, Shovel }
+public enum SnowTool { Glove, Shovel, Snowball }
 
 /// <summary>Desktop collision rectangle in monitor-local DIPs, with a rounded upper outline.</summary>
 public readonly record struct Body(

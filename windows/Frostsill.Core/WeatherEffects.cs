@@ -20,7 +20,8 @@ public readonly record struct AmbientParticle(
 
 public readonly record struct LightningBolt(IReadOnlyList<Vector2> Points, float Intensity);
 public readonly record struct PloughState(bool Active, float X, float Y, float Direction, float Speed, float Width, float Height);
-public readonly record struct RollingSnowball(bool Active, Vector2 Position, float Radius, int StackedCount);
+public readonly record struct RollingSnowball(bool Active, Vector2 Position, float Radius);
+public readonly record struct ReleasedSnowball(Vector2 Position, float Radius, Vector2 Velocity);
 public enum WeatherAudioCue { None, Crunch, Thud, Brush, Whoosh, Sparkle, Thunder, Plop, Pop, Swoosh, MotorStart, MotorStop }
 
 /// <summary>
@@ -41,7 +42,8 @@ public sealed class WeatherEngine
     private const float PloughHeight = 34f;
     private const float PloughSpeed = 155f;
     private const float SnowballStartRadius = 6f;
-    private const float SnowballMinDropRadius = 11f;
+    private const float SnowballMinRadius = 9f;
+    private const float SnowballMaxSpeed = 2000f;
     private const float SnowballMaxRadius = 24f;
 
     private readonly List<AmbientParticle> _particles = new(MaxParticles);
@@ -64,6 +66,8 @@ public sealed class WeatherEngine
     private float _ploughCrunchTimer;
     private RollingSnowball _snowball;
     private Vector2? _lastSnowballCursor;
+    private Vector2 _snowballVelocity;
+    private ReleasedSnowball? _releasedSnowball;
     private float _snowballCrunchTimer;
     private float _elapsed;
     private float _flashIntensity;
@@ -77,7 +81,6 @@ public sealed class WeatherEngine
     public float FlashIntensity => _flashIntensity;
     public PloughState Plough => _plough;
     public RollingSnowball Snowball => _snowball;
-    public Vector2? CompletedFigurePosition { get; private set; }
 
     public static Snowfall ToSnowfall(WeatherPreset preset) => preset switch
     {
@@ -104,13 +107,6 @@ public sealed class WeatherEngine
         _audioCues.Clear();
     }
 
-    public Vector2? ConsumeCompletedFigure()
-    {
-        var completed = CompletedFigurePosition;
-        CompletedFigurePosition = null;
-        return completed;
-    }
-
     public void Clear()
     {
         _particles.Clear();
@@ -123,7 +119,8 @@ public sealed class WeatherEngine
         _plough = default;
         _snowball = default;
         _lastSnowballCursor = null;
-        CompletedFigurePosition = null;
+        _snowballVelocity = Vector2.Zero;
+        _releasedSnowball = null;
         _flashIntensity = 0f;
         _lightningTimer = 4.2f;
         _spawnAccumulator = 0f;
@@ -220,6 +217,10 @@ public sealed class WeatherEngine
         QueueCue(WeatherAudioCue.MotorStart);
     }
 
+    /// <summary>
+    /// Rolls a snowball under the pointer while the button is held. Letting go hands the ball over
+    /// through <see cref="ConsumeReleasedSnowball"/> with the speed it had, so it can be thrown.
+    /// </summary>
     public void UpdateSnowballRoll(Vector2? cursor, bool isDragging, SnowSimulation? simulation, float dt)
     {
         if (!float.IsFinite(dt) || dt < 0f) dt = 0f;
@@ -227,56 +228,87 @@ public sealed class WeatherEngine
         {
             if (!_snowball.Active)
             {
-                if (simulation is not null && simulation.TotalLooseMass <= 0.01f && !simulation.HasSnowNear(current, 32f))
+                if (simulation is not null && !simulation.HasSnowNear(current, 32f))
                     return;
-                _snowball = new RollingSnowball(true, current, SnowballStartRadius, _snowball.StackedCount);
+                _snowball = new RollingSnowball(true, current, SnowballStartRadius);
                 _lastSnowballCursor = current;
+                _snowballVelocity = Vector2.Zero;
                 _snowballCrunchTimer = 0f;
                 return;
             }
             var prev = _lastSnowballCursor ?? current;
             var travel = Vector2.Distance(prev, current);
             _lastSnowballCursor = current;
+            if (dt > 0f)
+            {
+                var sample = (current - prev) / MathF.Max(1f / 240f, dt);
+                if (sample.LengthSquared() > SnowballMaxSpeed * SnowballMaxSpeed)
+                    sample = Vector2.Normalize(sample) * SnowballMaxSpeed;
+                _snowballVelocity = Vector2.Lerp(_snowballVelocity, sample, 1f - MathF.Exp(-dt / 0.034f));
+            }
             var radius = _snowball.Radius;
             if (travel >= 0.5f)
             {
+                // Only snow makes it bigger, so it keeps its size once it is lifted off the pile.
                 var gathered = simulation?.GatherSnowballSnow(current, radius + 12f) ?? 0f;
-                var growth = gathered > 0f
-                    ? MathF.Min(travel * 0.045f + gathered * 0.015f, 1.4f)
-                    : travel * 0.018f;
-                radius = Math.Clamp(radius + growth, SnowballStartRadius, SnowballMaxRadius);
-                _snowballCrunchTimer -= dt;
-                if (_snowballCrunchTimer <= 0f)
+                if (gathered > 0f)
                 {
-                    QueueCue(WeatherAudioCue.Crunch);
-                    _snowballCrunchTimer = 0.28f;
+                    radius = Math.Clamp(radius + MathF.Min(travel * 0.045f + gathered * 0.015f, 1.4f),
+                        SnowballStartRadius, SnowballMaxRadius);
+                    _snowballCrunchTimer -= dt;
+                    if (_snowballCrunchTimer <= 0f)
+                    {
+                        QueueCue(WeatherAudioCue.Crunch);
+                        _snowballCrunchTimer = 0.28f;
+                    }
                 }
             }
-            _snowball = _snowball with { Position = current, Radius = radius };
+            _snowball = new RollingSnowball(true, current, radius);
             return;
         }
 
-        if (_snowball.Active)
+        if (!_snowball.Active) return;
+        if (_snowball.Radius >= SnowballMinRadius)
+            _releasedSnowball = new ReleasedSnowball(_snowball.Position, _snowball.Radius, _snowballVelocity);
+        _snowball = default;
+        _snowballVelocity = Vector2.Zero;
+        _lastSnowballCursor = null;
+    }
+
+    /// <summary>The snowball that was just let go, once.</summary>
+    public ReleasedSnowball? ConsumeReleasedSnowball()
+    {
+        var released = _releasedSnowball;
+        _releasedSnowball = null;
+        return released;
+    }
+
+    /// <summary>A snowball breaks into crumbs and powder, carried on a little in the direction it was going.</summary>
+    public void BurstSnowball(Vector2 position, float radius, Vector2 velocity)
+    {
+        if (!IsFinite(position) || !IsFinite(velocity) || !float.IsFinite(radius) || radius <= 0f) return;
+        radius = MathF.Min(radius, SnowballMaxRadius);
+        var carry = new Vector2(Math.Clamp(velocity.X * 0.22f, -160f, 160f), 0f);
+        var count = Math.Clamp((int)(radius * 1.3f), 6, 30);
+        for (var i = 0; i < count; i++)
         {
-            var nextStack = _snowball.StackedCount;
-            if (_snowball.Radius >= SnowballMinDropRadius)
-            {
-                nextStack++;
-                if (nextStack >= 3)
-                {
-                    CompletedFigurePosition = _snowball.Position;
-                    nextStack = 0;
-                    QueueCue(WeatherAudioCue.Plop);
-                    QueueCue(WeatherAudioCue.Pop);
-                }
-                else
-                {
-                    QueueCue(WeatherAudioCue.Plop);
-                }
-            }
-            _snowball = new RollingSnowball(false, _snowball.Position, 0f, nextStack);
-            _lastSnowballCursor = null;
+            var angle = NextRandom() * MathF.Tau;
+            var reach = MathF.Sqrt(NextRandom());
+            var crumb = i % 3 == 0;
+            var speed = (crumb ? 70f : 110f) + NextRandom() * 120f;
+            AddParticle(new AmbientParticle(
+                position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius * reach,
+                carry + new Vector2(MathF.Cos(angle) * speed, MathF.Sin(angle) * speed * 0.7f - 70f),
+                crumb ? 2.2f + NextRandom() * 2.6f : 2.2f + NextRandom() * 3.2f,
+                NextRandom() * MathF.PI * 2f,
+                0.45f + NextRandom() * 0.4f,
+                crumb ? AmbientParticleKind.Crumb : AmbientParticleKind.Powder,
+                i % 3,
+                0f,
+                0.7f + NextRandom() * 0.5f,
+                0.85f));
         }
+        QueueCue(WeatherAudioCue.Crunch);
     }
 
     public void Step(

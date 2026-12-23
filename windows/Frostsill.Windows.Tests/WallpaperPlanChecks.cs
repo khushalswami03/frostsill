@@ -35,21 +35,21 @@ internal static class WallpaperPlanChecks
     {
         string legacyDir = ProceduralWallpapers.StorageDirectory(folder);
         Directory.CreateDirectory(legacyDir);
-        string legacyPath = Path.Combine(legacyDir, "moonlit-crest.jpg");
+        string legacyPath = Path.Combine(legacyDir, "night-train.jpg");
         byte[] legacyBytes = [1, 2, 3, 4, 5];
         File.WriteAllBytes(legacyPath, legacyBytes);
 
-        string path1080 = ProceduralWallpapers.FilePathFor(folder, "moonlit-crest", 1920, 1080);
-        string path1200 = ProceduralWallpapers.FilePathFor(folder, "moonlit-crest", 1920, 1200);
+        string path1080 = ProceduralWallpapers.FilePathFor(folder, "night-train", 1920, 1080);
+        string path1200 = ProceduralWallpapers.FilePathFor(folder, "night-train", 1920, 1200);
         Assert(!string.Equals(path1080, path1200, StringComparison.OrdinalIgnoreCase),
             "Distinct sizes must produce distinct filenames.");
-        Assert(Path.GetFileName(path1080).Equals("moonlit-crest-1920x1080.jpg", StringComparison.OrdinalIgnoreCase),
+        Assert(Path.GetFileName(path1080).Equals("night-train-1920x1080.jpg", StringComparison.OrdinalIgnoreCase),
             $"Unexpected 1080p filename: {path1080}");
-        Assert(Path.GetFileName(path1200).Equals("moonlit-crest-1920x1200.jpg", StringComparison.OrdinalIgnoreCase),
+        Assert(Path.GetFileName(path1200).Equals("night-train-1920x1200.jpg", StringComparison.OrdinalIgnoreCase),
             $"Unexpected 1200p filename: {path1200}");
 
-        string saved1080 = ProceduralWallpapers.EnsureSaved(folder, "moonlit-crest", 1920, 1080);
-        string saved1200 = ProceduralWallpapers.EnsureSaved(folder, "moonlit-crest", 1920, 1200);
+        string saved1080 = ProceduralWallpapers.EnsureSaved(folder, "night-train", 1920, 1080);
+        string saved1200 = ProceduralWallpapers.EnsureSaved(folder, "night-train", 1920, 1200);
         Assert(string.Equals(saved1080, path1080, StringComparison.OrdinalIgnoreCase), "EnsureSaved mismatch for 1920x1080.");
         Assert(string.Equals(saved1200, path1200, StringComparison.OrdinalIgnoreCase), "EnsureSaved mismatch for 1920x1200.");
         Assert(File.Exists(saved1080) && File.Exists(saved1200), "Both sized JPEGs must exist.");
@@ -60,7 +60,7 @@ internal static class WallpaperPlanChecks
         Assert(w2 == 1920 && h2 == 1200, $"Expected 1920x1200 JPEG, got {w2}x{h2}.");
 
         // Re-requesting an existing size returns the same path without removing other sizes or legacy files.
-        string cached1080 = ProceduralWallpapers.EnsureSaved(folder, "moonlit-crest", 1920, 1080);
+        string cached1080 = ProceduralWallpapers.EnsureSaved(folder, "night-train", 1920, 1080);
         Assert(string.Equals(cached1080, saved1080, StringComparison.OrdinalIgnoreCase), "Cached EnsureSaved path changed.");
         Assert(File.Exists(saved1200), "Other size file must remain intact.");
         Assert(File.Exists(legacyPath) && File.ReadAllBytes(legacyPath).SequenceEqual(legacyBytes),
@@ -88,30 +88,30 @@ internal static class WallpaperPlanChecks
 
     private static void TestWallpaperInUseMatchingLogic()
     {
-        string target = @"C:\Frostsill\Wallpapers\Procedural\moonlit-crest-1920x1200.jpg";
-        string other = @"C:\Frostsill\Wallpapers\Procedural\hearthlight-1920x1200.jpg";
+        string target = @"C:\Frostsill\Wallpapers\Procedural\night-train-1920x1200.jpg";
+        string other = @"C:\Frostsill\Wallpapers\Procedural\quiet-bamboo-1920x1200.jpg";
         string external = @"C:\Users\me\Pictures\vacation.jpg";
 
         var list = new[]
         {
-            new Wallpaper("Moonlit Crest", "moonlit-crest.jpg", BuiltIn: true, Procedural: true),
-            new Wallpaper("Hearthlight", "hearthlight.jpg", BuiltIn: true, Procedural: true)
+            new Wallpaper("Night Train", "night-train.jpg", BuiltIn: true, Procedural: true),
+            new Wallpaper("Quiet Bamboo", "quiet-bamboo.jpg", BuiltIn: true, Procedural: true)
         };
-        string Resolve(Wallpaper w) => w.ProceduralId == "moonlit-crest" ? target : other;
+        string Resolve(Wallpaper w) => w.ProceduralId == "night-train" ? target : other;
 
         // Single display matching (including case & slash differences).
         Assert(WallpaperLibrary.IsWallpaperInUse(target, [target]), "Single display exact match failed.");
         Assert(WallpaperLibrary.IsWallpaperInUse(target, [target.Replace('\\', '/').ToUpperInvariant()]),
             "Single display case/separator-insensitive match failed.");
-        Assert(WallpaperLibrary.FindInUseFileName(list, Resolve, [target]) == "moonlit-crest.jpg",
-            "FindInUseFileName should return moonlit-crest.jpg for single display match.");
+        Assert(WallpaperLibrary.FindInUseFileName(list, Resolve, [target]) == "night-train.jpg",
+            "FindInUseFileName should return night-train.jpg for single display match.");
         Assert(!WallpaperLibrary.IsWallpaperInUse(target, [other]), "Single display mismatch must be false.");
 
         // All displays matching exact same file.
         Assert(WallpaperLibrary.IsWallpaperInUse(target, [target, target]),
             "All displays using the exact same file must be true.");
-        Assert(WallpaperLibrary.FindInUseFileName(list, Resolve, [target, target]) == "moonlit-crest.jpg",
-            "FindInUseFileName should return moonlit-crest.jpg when all displays match.");
+        Assert(WallpaperLibrary.FindInUseFileName(list, Resolve, [target, target]) == "night-train.jpg",
+            "FindInUseFileName should return night-train.jpg when all displays match.");
 
         // Mixed displays (different files or one null/failed query).
         Assert(!WallpaperLibrary.IsWallpaperInUse(target, [target, other]),
@@ -136,21 +136,21 @@ internal static class WallpaperPlanChecks
     private static void TestInUseAcrossDifferentlySizedDisplays(string folder)
     {
         var library = new WallpaperLibrary(folder);
-        var fox = library.List().First(item => item.ProceduralId == "moonlit-crest");
-        var other = library.List().First(item => item.ProceduralId == "hearthlight");
+        var train = library.List().First(item => item.ProceduralId == "night-train");
+        var other = library.List().First(item => item.ProceduralId == "quiet-bamboo");
         var laptop = new DesktopScreen("L1", "Laptop", 0, 0, 1920, 1200, 1.25f);
         var monitor = new DesktopScreen("M1", "Monitor", 1920, 0, 1920, 1080, 1f);
-        string laptopPath = library.ResolvedPathFor(fox, laptop);
-        string monitorPath = library.ResolvedPathFor(fox, monitor);
+        string laptopPath = library.ResolvedPathFor(train, laptop);
+        string monitorPath = library.ResolvedPathFor(train, monitor);
 
-        Assert(library.IsInUse(fox, [(laptop, [laptopPath])]), "All displays must match on one 1920x1200 laptop.");
-        Assert(library.IsInUse(fox, [(laptop, [laptopPath]), (monitor, [monitorPath])]),
+        Assert(library.IsInUse(train, [(laptop, [laptopPath])]), "All displays must match on one 1920x1200 laptop.");
+        Assert(library.IsInUse(train, [(laptop, [laptopPath]), (monitor, [monitorPath])]),
             "All displays must match when each display has its own size.");
         Assert(!library.IsInUse(other, [(laptop, [laptopPath]), (monitor, [monitorPath])]), "Another scene must not match.");
-        Assert(!library.IsInUse(fox, [(laptop, [laptopPath]), (monitor, [library.ResolvedPathFor(other, monitor)])]),
+        Assert(!library.IsInUse(train, [(laptop, [laptopPath]), (monitor, [library.ResolvedPathFor(other, monitor)])]),
             "Displays with different scenes must not match.");
-        Assert(!library.IsInUse(fox, [(laptop, [laptopPath]), (monitor, [])]), "An unreadable display must not match.");
-        Assert(!library.IsInUse(fox, []), "No displays must not match.");
+        Assert(!library.IsInUse(train, [(laptop, [laptopPath]), (monitor, [])]), "An unreadable display must not match.");
+        Assert(!library.IsInUse(train, []), "No displays must not match.");
     }
 
     private static void TestWallpaperPanelPreviewCache()
@@ -158,7 +158,7 @@ internal static class WallpaperPlanChecks
         WallpaperPanel.ClearPreviewCache();
         try
         {
-            var wallpaper = new Wallpaper("Moonlit Crest", "moonlit-crest.jpg", BuiltIn: true, Procedural: true);
+            var wallpaper = new Wallpaper("Night Train", "night-train.jpg", BuiltIn: true, Procedural: true);
             int renders = 0;
             ImageSource? Render(Wallpaper w)
             {
@@ -186,20 +186,20 @@ internal static class WallpaperPlanChecks
 
     private static void TestWallpaperTileInUseBadgeAndAutomation()
     {
-        var wallpaper = new Wallpaper("Moonlit Crest", "moonlit-crest.jpg", BuiltIn: true, Procedural: true);
+        var wallpaper = new Wallpaper("Night Train", "night-train.jpg", BuiltIn: true, Procedural: true);
         var tile = new WallpaperPanel.WallpaperTile(wallpaper, image: null, subtitle: "Moonlit ridge");
         Assert(!tile.HasImage, "Placeholder tile should not report HasImage.");
         Assert(!tile.IsInUse, "Tile should start not in use.");
-        Assert(AutomationProperties.GetName(tile) == "Moonlit Crest", "Unexpected initial tile automation name.");
+        Assert(AutomationProperties.GetName(tile) == "Night Train", "Unexpected initial tile automation name.");
 
         tile.SetInUse(true);
         Assert(tile.IsInUse, "Tile should report IsInUse after SetInUse(true).");
-        Assert(AutomationProperties.GetName(tile) == "Moonlit Crest, in use",
+        Assert(AutomationProperties.GetName(tile) == "Night Train, in use",
             "Automation name must announce in use state.");
 
         tile.SetInUse(false);
         Assert(!tile.IsInUse, "Tile should clear IsInUse after SetInUse(false).");
-        Assert(AutomationProperties.GetName(tile) == "Moonlit Crest",
+        Assert(AutomationProperties.GetName(tile) == "Night Train",
             "Automation name must revert when no longer in use.");
     }
 

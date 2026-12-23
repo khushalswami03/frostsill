@@ -251,7 +251,7 @@ internal static partial class Program
         var panel = Descendants<WeatherPanel>(grid).Single();
         panel.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
         var choices = Descendants<RadioButton>(panel).ToArray();
-        Assert(choices.Length == 15 && choices.All(c => c.Focusable && AutomationProperties.GetName(c).Length > 0), "Missing keyboard choices");
+        Assert(choices.Length == 16 && choices.All(c => c.Focusable && AutomationProperties.GetName(c).Length > 0), "Missing keyboard choices");
         Assert(choices.Count(c => c.IsChecked == true) == 3, "Each group needs a selection");
         void Click(ButtonBase item) => item.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         foreach (var mode in Enum.GetValues<WeatherEffect>())
@@ -261,9 +261,11 @@ internal static partial class Program
             Assert(choices.Count(c => c.IsChecked == true) == 3, "Selection state lost");
             LayoutElement(grid, 960, 700);
         }
+        Click(choices.Single(c => AutomationProperties.GetName(c) == "Snowball"));
+        Assert(settings.Tool == SnowTool.Snowball && choices.Count(c => c.IsChecked == true) == 3, "Snowball tool did not reach settings");
         var buttons = Descendants<Button>(panel).ToArray();
         var tiles = buttons.Where(b => AutomationProperties.GetName(b).StartsWith("Place ")).ToArray();
-        Assert(tiles.Length == 17, "Missing toy buttons");
+        Assert(tiles.Length == 19, "Missing toy buttons");
         Click(tiles[1]);
         Click(tiles[2]);
         Assert(toys.Count == 2 && toys.GetPlacedToys().All(t => t.ScreenId == "D1"), "Toy placed on the wrong screen");
@@ -279,6 +281,10 @@ internal static partial class Program
         grid.Background = AppTheme.Current.WindowBackground;
         grid.SetValue(TextBlock.ForegroundProperty, AppTheme.Current.TextPrimary);
         Snapshot(grid, "weather-small", 720, 480);
+        LayoutElement(grid, 720, 480);
+        foreach (var tool in Descendants<RadioButton>(panel).Where(c => AutomationProperties.GetName(c) is "Glove" or "Shovel" or "Snowball"))
+            Assert(tool.ActualWidth >= 90, $"{AutomationProperties.GetName(tool)} is too narrow for its label ({tool.ActualWidth:F0}).");
+        Snapshot(grid, "weather-tall", 720, 900);
         var tray = new TrayPopover(settings, host, toys, settings.NotifyChanged, () => { }, _ => { }, () => { });
         var card = (FrameworkElement)tray.Content;
         Snapshot(card, "tray", 420, 624);

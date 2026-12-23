@@ -36,7 +36,9 @@ var cases = new (string Name, Action Run)[]
     ("window shake reversals shed snow and emit whoosh", WindowShakeShedsSnowAndEmitsWhoosh),
     ("pointer shake and explicit trigger launch snow-globe burst with sparkle", PointerShakeAndExplicitSnowGlobeBurst),
     ("snow plough traverses a ledge, carves snow, and emits motor/crunch cues", SnowPloughTraversesLedgeAndCarvesSnow),
-    ("rolling snowball grows and completes a figure on the third ball", SnowballRollingAndThreeBallFigureCompletion),
+    ("a rolled snowball grows on snow, is thrown or put down, and bursts into powder", SnowballRollingReleaseAndBurst),
+    ("a snowball can be started at the top, middle or bottom of shallow and deep snow", SnowballStartsAnywhereInDeepSnow),
+    ("a burst snowball returns its snow to the ground within the depth limit", BurstSnowReturnsToTheGround),
     ("depositSnow false deposits no snow and Clear mode stays melted at zero", DepositSnowFalseAndClearStayZero),
 };
 
@@ -698,7 +700,7 @@ static void SnowPloughTraversesLedgeAndCarvesSnow()
     Check(afterCap < beforeCap * 0.2f, $"Plough should carve ledge snow cleanly (before={beforeCap:F1}, after={afterCap:F1}).");
 }
 
-static void SnowballRollingAndThreeBallFigureCompletion()
+static void SnowballRollingReleaseAndBurst()
 {
     var snow = new SnowSimulation(800, 600);
     var ground = new Body(2, new Vector2(0, 420), new Vector2(800, 120), BodyKind.Window);
@@ -707,29 +709,80 @@ static void SnowballRollingAndThreeBallFigureCompletion()
 
     var engine = new WeatherEngine();
     var cues = new List<WeatherAudioCue>();
-    Vector2? completed = null;
-    for (var ball = 0; ball < 3; ball++)
+    void Roll(float from, int steps, float stride, float height = 4f)
     {
-        for (var step = 0; step < 30; step++)
-        {
-            var cursor = new Vector2(120 + ball * 150 + step * 5f, ground.Top - 4f);
-            engine.UpdateSnowballRoll(cursor, isDragging: true, snow, 1f / 60f);
-            if (step == 29) Check(engine.Snowball.Active && engine.Snowball.Radius >= 11f, "Rolled snowball must grow past drop threshold.");
-        }
-        engine.UpdateSnowballRoll(null, isDragging: false, snow, 1f / 60f);
-        engine.DrainAudioCues(cues);
-        if (ball < 2)
-            Check(engine.Snowball.StackedCount == ball + 1 && engine.CompletedFigurePosition is null,
-                $"Expected stacked count {ball + 1} before third ball.");
-        else
-            completed = engine.ConsumeCompletedFigure();
+        for (var step = 0; step < steps; step++)
+            engine.UpdateSnowballRoll(new Vector2(from + step * stride, ground.Top - height), isDragging: true, snow, 1f / 60f);
     }
-    Check(completed is not null && float.IsFinite(completed.Value.X) && float.IsFinite(completed.Value.Y),
-        "Third snowball drop must complete a figure and return a finite position.");
-    Check(engine.Snowball.StackedCount == 0 && engine.ConsumeCompletedFigure() is null,
-        "Consuming completed figure must reset stack count and clear the event.");
-    Check(cues.Contains(WeatherAudioCue.Crunch) && cues.Contains(WeatherAudioCue.Plop) && cues.Contains(WeatherAudioCue.Pop),
-        "Snowball rolling and stacking must emit Crunch, Plop, and Pop cues.");
+
+    Roll(120, 30, 5f);
+    var size = engine.Snowball.Radius;
+    Check(engine.Snowball.Active && size >= 11f, "A rolled snowball must grow.");
+    Roll(265, 20, 0f);
+    engine.UpdateSnowballRoll(null, isDragging: false, snow, 1f / 60f);
+    var placed = engine.ConsumeReleasedSnowball();
+    Check(placed is { } p && p.Velocity.Length() < 30f && p.Radius >= size && !engine.Snowball.Active,
+        "Stopping before letting go must hand over a still snowball.");
+    Check(engine.ConsumeReleasedSnowball() is null, "A snowball must be handed over once.");
+
+    Roll(300, 30, 9f);
+    engine.UpdateSnowballRoll(null, isDragging: false, snow, 1f / 60f);
+    Check(engine.ConsumeReleasedSnowball() is { } t && t.Velocity.X > 400f, "Letting go while moving must keep the speed for a throw.");
+
+    Roll(620, 25, 4f);
+    var lifted = engine.Snowball.Radius;
+    Roll(620, 30, 4f, height: 260f);
+    Check(MathF.Abs(engine.Snowball.Radius - lifted) < 0.01f, "A snowball must not grow in the air.");
+    engine.UpdateSnowballRoll(null, isDragging: false, snow, 1f / 60f);
+    engine.ConsumeReleasedSnowball();
+
+    engine.UpdateSnowballRoll(new Vector2(300, 60), isDragging: true, snow, 1f / 60f);
+    Check(!engine.Snowball.Active, "A snowball must start on snow, not in the air.");
+    Roll(120, 2, 1f);
+    engine.UpdateSnowballRoll(null, isDragging: false, snow, 1f / 60f);
+    Check(engine.ConsumeReleasedSnowball() is null, "A click on snow must not leave a crumb of a snowball behind.");
+    engine.DrainAudioCues(cues);
+    Check(cues.Contains(WeatherAudioCue.Crunch), "Rolling snow must crunch.");
+
+    engine.BurstSnowball(new Vector2(300, 300), 18f, new Vector2(700, 200));
+    Check(engine.Particles.Count is >= 6 and <= 30 && engine.Particles.All(q => float.IsFinite(q.Position.X + q.Velocity.Y)),
+        "A burst must make a small cloud of powder.");
+    engine.BurstSnowball(new Vector2(float.NaN, 0), 18f, Vector2.Zero);
+    Check(engine.Particles.Count <= 30, "An invalid burst must be ignored.");
+}
+
+static void SnowballStartsAnywhereInDeepSnow()
+{
+    foreach (var depth in new[] { 3f, 12f, 40f, 75f })
+        foreach (var spot in new[] { 0f, 0.5f, 1f })
+        {
+            var snow = new SnowSimulation(1600, 1000) { GroundDepthLimit = 80f };
+            snow.SetBodies(new[] { new Body(1, new Vector2(0, 952), new Vector2(1600, 48), BodyKind.Taskbar, 0) });
+            for (var i = 0; i < 200 && snow.DepthAt(null, 800) < depth; i++)
+                for (var x = 0; x <= 1600; x += 50) snow.AddGroundSnow(x, 100, 200);
+            var y = 952 - snow.DepthAt(null, 800) * spot;
+            var engine = new WeatherEngine();
+            for (var step = 0; step < 40; step++)
+                engine.UpdateSnowballRoll(new Vector2(700 + step * 4f, y), isDragging: true, snow, 1f / 60f);
+            Check(engine.Snowball.Active && engine.Snowball.Radius >= 14f,
+                $"Snow {depth} deep, pressed at {spot:P0} of its height, must roll into a ball (radius {engine.Snowball.Radius:F1}).");
+            Check(snow.DepthAt(null, 1500) > depth * 0.8f && snow.DepthAt(null, 780) >= 0, "Rolling must only take snow along its path.");
+        }
+}
+
+static void BurstSnowReturnsToTheGround()
+{
+    var snow = new SnowSimulation(800, 600) { GroundDepthLimit = 30f };
+    snow.SetBodies(new[] { new Body(1, new Vector2(0, 560), new Vector2(800, 40), BodyKind.Taskbar, 0) });
+    var before = snow.TotalSettledMass;
+    var beside = snow.DepthAt(null, 460);
+    var added = snow.AddGroundSnow(400, 40, 500);
+    Check(added is > 380 and < 620 && MathF.Abs(snow.TotalSettledMass - before - added) < 1f, $"A burst must return its snow (added={added:F0}).");
+    Check(snow.DepthAt(null, 400) > snow.DepthAt(null, 425) && snow.DepthAt(null, 460) == beside,
+        $"The heap must be highest where the ball broke ({snow.DepthAt(null, 400):F1}, {snow.DepthAt(null, 425):F1}, {snow.DepthAt(null, 460):F1}).");
+    for (var i = 0; i < 40; i++) snow.AddGroundSnow(400, 40, 500);
+    Check(snow.DepthAt(null, 400) <= 30.01f, "Bursts must respect the ground depth limit.");
+    Check(snow.AddGroundSnow(float.NaN, 40, 500) == 0 && snow.AddGroundSnow(400, 0, 500) == 0, "Invalid heaps must be ignored.");
 }
 
 static void DepositSnowFalseAndClearStayZero()

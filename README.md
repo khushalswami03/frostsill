@@ -11,6 +11,7 @@ Interactive winter weather for the Windows 11 desktop. Snow settles on your wind
 - **Weather:** snow, rain, storms, leaves, petals and more, at three strengths, with wind
 - **Snow that settles:** drifts build up on smaller windows and above the taskbar, even while you work. You can brush them off, and a snow machine clears them once they are as tall as it is
 - **Toys:** twelve windowsill toys to click, throw, resize or drag to another display, including a seal that peeks through the ice, a hedgehog that curls up, and curling stones that knock each other along
+- **Snowballs and a snowman:** choose Snowball (or hold Ctrl+Alt) and drag over settled snow to roll a ball, then throw it or put it down. Put one ball on another to build a snowman, and add more to make him grow
 - **Animals:** a dog, cat, penguin, duck and sheep that walk on top of the snow, notice your pointer, nap, and bark, meow, honk, quack or baa when you click them
 - **Wallpapers:** ten scenes drawn by the app and two AI-generated pictures, or your own pictures
 - **Scenes:** pixel-art decorations and strings of lights that you arrange yourself

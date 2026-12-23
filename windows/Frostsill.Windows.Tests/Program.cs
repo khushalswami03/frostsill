@@ -62,9 +62,9 @@ internal static partial class Program
         Run("DecorationCatalog creates balanced 5-prop + light presets with DIP-constant spacing", TestCatalogPresetsAndDipSpacing);
         Run("DecorationService.BuildWireGeometry emits frozen smooth quadratic Bezier curves", TestBuildWireGeometry);
         Run("DecorationService.RuntimeLine populates finite varied BulbSpecs and tracks ReducedMotion", TestRuntimeLineBulbSpecsAndReducedMotion);
-        Run("ToyEngine spawns, steps, interacts, and AI-updates all 17 toy kinds", TestToyEngineAllKindsAndInteractions);
+        Run("ToyEngine spawns, steps, interacts, and AI-updates all 19 toy kinds", TestToyEngineAllKindsAndInteractions);
         Run("ToyStore round-trips placed toys safely in a temp file", TestToyStoreRoundTrip);
-        Run("ToyRenderer freezes all static resources and draws icons for all 17 toys", TestToyRendererFrozenAndIcons);
+        Run("ToyRenderer freezes all static resources and draws icons for all 19 toys", TestToyRendererFrozenAndIcons);
         Run("SoundEngine synthesizes all 20 SFX and 3 loops within safe bounded PCM", TestSoundEngineSynthesis);
         Run("ProceduralWallpapers renders all 10 scenes as non-blank frozen bitmaps", TestProceduralWallpapersRender);
         Run("DesktopWallpaper backs up and restores previous wallpaper via injected delegates", TestDesktopWallpaperBackupAndRestore);
@@ -76,6 +76,7 @@ internal static partial class Program
         LocalChecks();
         ToyPlayChecks.Run();
         AnimalChecks.Run();
+        SnowballChecks.Run();
         CorePerfFixChecks.Run();
         AudioShellFixChecks.Run();
         ScenePkgFixChecks.Run();
@@ -563,17 +564,17 @@ internal static partial class Program
             IReadOnlyList<Body> bodies = [taskbar];
             IReadOnlyList<DesktopScreen> screens = [screen];
 
-            Assert(ToyEngine.Catalog.Count == 17, $"Expected 17 toy catalog entries, got {ToyEngine.Catalog.Count}.");
+            Assert(ToyEngine.Catalog.Count == 19, $"Expected 19 toy catalog entries, got {ToyEngine.Catalog.Count}.");
             var ids = new Dictionary<ToyKind, Guid>();
             int idx = 0;
             foreach (var kind in Enum.GetValues<ToyKind>())
             {
-                double nx = 0.08 + (idx++ / 17.0) * 0.84;
+                double nx = 0.08 + (idx++ / 19.0) * 0.84;
                 var id = engine.Spawn(kind, screen, nx);
                 Assert(id != Guid.Empty, $"Spawning {kind} must return valid ID.");
                 ids[kind] = id;
             }
-            Assert(engine.Count == 17, $"Expected 17 active toys, got {engine.Count}.");
+            Assert(engine.Count == 19, $"Expected 19 active toys, got {engine.Count}.");
             Assert(engine.HasLitStove, "A lit stove must report HasLitStove == true.");
 
             var cues = new List<ToyAudioCue>();
@@ -703,7 +704,7 @@ internal static partial class Program
         int nonTransparent = 0;
         for (int i = 3; i < pixels.Length; i += 4)
             if (pixels[i] > 0) nonTransparent++;
-        Assert(nonTransparent > 1000, $"DrawToyIcon must render visible artwork for all 17 toys (opaque px={nonTransparent}).");
+        Assert(nonTransparent > 1000, $"DrawToyIcon must render visible artwork for all 19 toys (opaque px={nonTransparent}).");
     }
 
     private static void TestSoundEngineSynthesis()
@@ -773,7 +774,7 @@ internal static partial class Program
 
             // First SaveBackupIfNeeded records original; second call must NOT overwrite original with a Frostsill path.
             Assert(DesktopWallpaper.SaveBackupIfNeeded("MON1", _ => original, backupPath), "First backup should save.");
-            Assert(!DesktopWallpaper.SaveBackupIfNeeded("MON1", _ => @"C:\Frostsill\emerald-ribbons.jpg", backupPath),
+            Assert(!DesktopWallpaper.SaveBackupIfNeeded("MON1", _ => @"C:\Frostsill\frozen-falls.jpg", backupPath),
                 "Second backup must not overwrite original pre-Frostsill wallpaper.");
 
             string? restoredMonitor = null;

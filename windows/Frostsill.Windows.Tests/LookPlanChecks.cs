@@ -28,7 +28,7 @@ internal static class LookPlanChecks
         Check("WelcomeWindow preview renders all steps in both Light and Dark themes", TestWelcomePreviewThemes);
         Check("WeatherPanel toy labels are >= 11.5 in both full and compact modes", TestToyLabelSizes);
         Check("SceneEditor light joint labels are >= 11", TestSceneEditorJointLabelSize);
-        Check("WeatherPanel hosts moods, WindPad, PlacedToysPanel and preserves 15 radios / 1 slider", TestWeatherPanelControlsAndMoods);
+        Check("WeatherPanel hosts moods, WindPad, PlacedToysPanel and preserves 16 radios / 1 slider", TestWeatherPanelControlsAndMoods);
         Check("FrostsillWindow displays version label 0.1.0 preview", TestFrostsillWindowVersionLabel);
     }
 
@@ -89,10 +89,11 @@ internal static class LookPlanChecks
                         Geo: Descendants<System.Windows.Shapes.Path>(g).First().Data.ToString()))
                     .ToArray();
 
-                var snowOwlRow = rows.Single(r => r.Heading == "Build a snow owl");
+                var snowmanRow = rows.Single(r => r.Heading == "Build a snowman");
+                Assert(rows.Any(r => r.Heading == "Throw snowballs"), "The guide must explain snowballs.");
                 var overAppsRow = rows.Single(r => r.Heading == "Work under the weather");
-                Assert(!string.Equals(snowOwlRow.Geo, overAppsRow.Geo, StringComparison.Ordinal),
-                    "'Work under the weather' must use a distinct icon from 'Build a snow owl'.");
+                Assert(!string.Equals(snowmanRow.Geo, overAppsRow.Geo, StringComparison.Ordinal),
+                    "'Work under the weather' must use a distinct icon from 'Build a snowman'.");
                 Assert(rows.Select(r => r.Geo).Distinct(StringComparer.Ordinal).Count() == rows.Length,
                     "All rows in 'Weather and toys' should have distinct icons.");
             }
@@ -174,7 +175,7 @@ internal static class LookPlanChecks
                 var tiles = Descendants<Button>(panel)
                     .Where(b => AutomationProperties.GetName(b).StartsWith("Place ", StringComparison.Ordinal))
                     .ToArray();
-                Assert(tiles.Length == 17, $"Expected 17 toy tiles (compact={compact}), got {tiles.Length}.");
+                Assert(tiles.Length == 19, $"Expected 19 toy tiles (compact={compact}), got {tiles.Length}.");
                 foreach (var tile in tiles)
                 {
                     var label = Descendants<TextBlock>(tile).Single();
@@ -237,7 +238,7 @@ internal static class LookPlanChecks
 
                 // Invariants
                 var radios = Descendants<RadioButton>(panel).ToArray();
-                Assert(radios.Length == 15, $"Expected exactly 15 RadioButtons, got {radios.Length}.");
+                Assert(radios.Length == 16, $"Expected exactly 16 RadioButtons, got {radios.Length}.");
                 Assert(Descendants<Slider>(panel).Count() == 1, "Expected exactly 1 Slider.");
 
                 // Hosted controls

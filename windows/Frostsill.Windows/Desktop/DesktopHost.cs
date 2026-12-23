@@ -813,11 +813,10 @@ public sealed partial class DesktopHost : IDisposable
 
     private bool StepAndRenderVisible(float dt, DesktopOptions options, bool reduceMotion)
     {
-        var cursor = GetCursorPos();
-        var mouseDown = (Win32.GetAsyncKeyState(Win32.PrimaryMouseVirtualKey()) & 0x8000) != 0;
-        var altDown = (Win32.GetAsyncKeyState(Win32.VkMenu) & 0x8000) != 0;
-        var play = options.OverApps && (options.PlayOverApps ||
-            (altDown && (Win32.GetAsyncKeyState(0x11) & 0x8000) != 0));
+        var (cursorX, cursorY, mouseDown, altDown, ctrlDown) = HandOverride?.Invoke() ?? ReadHand();
+        var cursor = new PixelPoint(cursorX, cursorY);
+        var reach = options.OverApps && altDown && ctrlDown;
+        var play = options.OverApps && options.PlayOverApps || reach;
         var pressedEdge = mouseDown && !_wasMouseDown;
         var releasedEdge = !mouseDown && _wasMouseDown;
         _wasMouseDown = mouseDown;
@@ -927,7 +926,17 @@ public sealed partial class DesktopHost : IDisposable
             var uncovered = pointer is { } pt && !runtime.IsPointMasked(pt);
             var isDraggingSnow = false;
 
-            var usePlay = (play || runtime.IsHoldingToy) && _toys is { Count: > 0 } && _draggingToyId is null;
+            // Never keep the pointer once the button is up, even if its message went missing.
+            if (!mouseDown) runtime.LetGoOfSnow();
+            // The Snowball tool, or Ctrl+Alt with any tool, makes snow solid enough to grab, even over an app.
+            // Without the keys only the snow itself catches clicks, so the app around it keeps working.
+            var snowballTool = options.Tool == SnowTool.Snowball;
+            var handful = isSnow && options.OverApps && (reach || snowballTool) && pointer is { } reachPt &&
+                (runtime.IsGrabbingSnow || (reach
+                    ? runtime.Simulation.HasSnowNear(reachPt, 24f)
+                    : runtime.Simulation.HasSnowNear(reachPt, 6f, settledOnly: true))) ? pointer : null;
+            var usePlay = _toys is not null && _draggingToyId is null &&
+                (play && _toys.Count > 0 || handful is not null || runtime.IsHoldingToy || runtime.IsGrabbingSnow);
             if (!usePlay && !anyHoldingToy && _toys is not null && pointer is { } toyPt &&
                 pressedEdge && uncovered && _draggingToyId is null)
             {
@@ -943,14 +952,20 @@ public sealed partial class DesktopHost : IDisposable
             var previousLoose = runtime.Simulation.TotalLooseMass;
             var previousPointer = runtime.Pointer;
             var hasSettledNearPointer = isSnow && pointer is { } snowPt && runtime.Simulation.HasSnowNear(snowPt, 32f);
-            if (!usePlay && mouseDown && uncovered && _draggingToyId is null &&
-                (options.Tool == SnowTool.Shovel || altDown) &&
+            if (mouseDown && _draggingToyId is null && !runtime.IsHoldingToy &&
                 CanRollSnowball(options.Effect, previousLoose, hasSettledNearPointer || runtime.Weather.Snowball.Active))
-                isDraggingSnow = true;
+            {
+                // Once a ball is rolling it stays in hand, wherever the pointer goes.
+                isDraggingSnow = runtime.Weather.Snowball.Active || runtime.IsGrabbingSnow ||
+                    (uncovered && (options.Tool == SnowTool.Shovel || snowballTool || altDown) &&
+                     pointer is { } rollPt && _toys?.HitTest(runtime.Screen, rollPt) is null);
+            }
 
             runtime.Simulation.GroundDepthLimit = options.TaskbarSnow
                 ? GroundSnowLimit(runtime.Screen) : 0f;
-            runtime.Simulation.Step(dt, snowfall, wind, pointer, options.Tool,
+            // A hand that is about to pick up snow must not brush it away first.
+            var brush = reach || snowballTool || runtime.Weather.Snowball.Active ? null : pointer;
+            runtime.Simulation.Step(dt, snowfall, wind, brush, options.Tool,
                 reducedMotion: reduceMotion || !isSnow, depositSnow: isSnow, flakesOverWindows: options.OverApps);
 
             if (isSnow && !reduceMotion && !runtime.Weather.Plough.Active && runtime.Simulation.GroundNeedsClearing)
@@ -961,12 +976,13 @@ public sealed partial class DesktopHost : IDisposable
             runtime.Weather.Step(dt, dipW, dipH, wind, runtime.Bodies, pointer, isDraggingSnow,
                 options.Effect, options.Preset, reduceMotion, options.PointerShakeGlobe, runtime.Simulation, rainOverWindows: options.OverApps);
 
-            if (runtime.Weather.ConsumeCompletedFigure() is { } figurePos)
-                _toys?.SpawnSnowOwlAt(runtime.Screen, figurePos);
+            if (runtime.Weather.ConsumeReleasedSnowball() is { } ball)
+                _toys?.ReleaseSnowball(runtime.Screen, ball, reduceMotion);
 
             _toys?.UpdateScreen(runtime.Screen, runtime.Bodies, pointer, dt, reduceMotion, options.WalrusCoat, runtime.Simulation.DepthAt);
+            BreakSnowballs(runtime, isSnow, dipH);
 
-            if (usePlay) runtime.Play(this, pointer);
+            if (usePlay) runtime.Play(this, pointer, handful);
             else runtime.StopPlay();
             if (runtime.Weather.Plough.Active) anyPloughActive = true;
             UpdateSpray(runtime, dt, pointer, previousPointer, options.Tool, wind,
@@ -1026,6 +1042,22 @@ public sealed partial class DesktopHost : IDisposable
         if (anyVisible && FrameStatsEnabled)
             RecordFrameStat(options);
         return anyVisible;
+    }
+
+    private readonly List<SnowBurst> _snowBursts = [];
+
+    // A broken snowball turns to powder, and its snow goes back on the pile if it broke near the ground.
+    private void BreakSnowballs(DisplayRuntime runtime, bool isSnow, float height)
+    {
+        if (_toys is null) return;
+        _snowBursts.Clear();
+        _toys.DrainSnowBursts(runtime.Screen, _snowBursts);
+        foreach (var burst in _snowBursts)
+        {
+            runtime.Weather.BurstSnowball(burst.Position, burst.Radius, burst.Velocity);
+            if (isSnow && burst.Position.Y > height - 140f)
+                runtime.Simulation.AddGroundSnow(burst.Position.X, burst.Radius * 2.2f, MathF.PI * burst.Radius * burst.Radius * 0.6f);
+        }
     }
 
     private void RecordFrameStat(DesktopOptions options)
@@ -2237,7 +2269,19 @@ public sealed partial class DesktopHost : IDisposable
         return length > 1 ? wind / length : wind;
     }
 
-    private static PixelPoint GetCursorPos() => Win32.GetCursorPos(out var point) ? point : default;
+    internal readonly record struct Hand(int X, int Y, bool Button, bool Alt, bool Ctrl);
+
+    /// <summary>Lets the on-screen checks play without touching the real mouse and keyboard.</summary>
+    internal Func<Hand>? HandOverride { get; set; }
+
+    private static Hand ReadHand()
+    {
+        var point = Win32.GetCursorPos(out var cursor) ? cursor : default;
+        return new Hand(point.X, point.Y,
+            (Win32.GetAsyncKeyState(Win32.PrimaryMouseVirtualKey()) & 0x8000) != 0,
+            (Win32.GetAsyncKeyState(Win32.VkMenu) & 0x8000) != 0,
+            (Win32.GetAsyncKeyState(0x11) & 0x8000) != 0);
+    }
 
     private static Vector2? LocalPointer(PixelPoint point, DesktopScreen screen) =>
         LocalPointer(point.X, point.Y, screen);
@@ -2326,12 +2370,14 @@ public sealed partial class DesktopHost : IDisposable
         private IReadOnlyList<Body> _protectedMasks = Array.Empty<Body>();
         private ToyPlayWindow? play;
         public bool IsHoldingToy => play?.Dragging == true;
+        public bool IsGrabbingSnow => play?.GrabbingSnow == true;
+        public void LetGoOfSnow() => play?.LetGoOfSnow();
 
-        public void Play(DesktopHost host, Vector2? pointer)
+        public void Play(DesktopHost host, Vector2? pointer, Vector2? handful)
         {
             if (host._toys is null) return;
             play ??= new ToyPlayWindow(host, Screen, host._toys);
-            play.Refresh(OverAppArea, OverAppAreaVersion, pointer);
+            play.Refresh(OverAppArea, OverAppAreaVersion, pointer, handful);
             if (play.Handle != IntPtr.Zero) host._overlayHandles.Add(play.Handle);
         }
         public void StopPlay() => play?.Suspend();

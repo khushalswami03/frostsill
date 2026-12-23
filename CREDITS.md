@@ -5,7 +5,7 @@ Frostsill is created by **KKS**.
 ## New in Frostsill
 
 - More kinds of weather, with synthesized sound
-- Twelve windowsill toys and five animals, drawn and animated for Frostsill, that you can throw, resize and move between displays
+- Twelve windowsill toys, five animals, throwable snowballs and a snowman you build from them, drawn and animated for Frostsill, that you can throw, resize and move between displays
 - Ten winter scenes drawn at each display's own size
 - Saved moods, per-display control and an optional pause shortcut
 - Its own app name, toy names, scene names and settings folder

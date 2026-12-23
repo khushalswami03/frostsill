@@ -85,7 +85,6 @@ internal static class WeatherRenderer
         new Point(0.36, 0.32), new Point(0.45, 0.45), 0.56,
         Color.FromRgb(255, 255, 255), Color.FromRgb(226, 238, 250), Color.FromRgb(166, 192, 218)));
     private static readonly Pen SnowballRimPen = FreezePen(Color.FromArgb(110, 148, 176, 206), 0.9);
-    private static readonly Brush StackPipBrush = Freeze(new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)));
 
     public static void RenderWeather(DrawingContext dc, WeatherEngine weather, double width, double height,
         double elapsedSeconds, bool reducedMotion, bool solids = true)
@@ -354,8 +353,6 @@ internal static class WeatherRenderer
         var center = new Point(ball.Position.X, ball.Position.Y);
         dc.DrawEllipse(SnowballShadowBrush, null, new Point(center.X, center.Y + r * 0.9), r * 1.05, r * 0.3);
         dc.DrawEllipse(SnowballBodyBrush, SnowballRimPen, center, r, r);
-        for (var i = 0; i < Math.Min(3, ball.StackedCount); i++)
-            dc.DrawEllipse(StackPipBrush, SnowballRimPen, new Point(center.X - 6 + i * 6, center.Y - r - 7), 2.6, 2.6);
     }
 
     private static uint Hash(uint a, uint b)

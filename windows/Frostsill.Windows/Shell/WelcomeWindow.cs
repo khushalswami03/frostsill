@@ -18,7 +18,7 @@ internal static class WelcomeWindow
         ("Frostsill in the system tray",
             "Click the snowflake near the clock to open the controls. If it’s hidden, look under the up arrow. Choose Open Frostsill for weather, toys, wallpapers and decorations."),
         ("Over apps and toys",
-            "Weather and toys can float over your open apps while clicks pass right through. Hold Ctrl+Alt anytime to catch, drag or toss toys without leaving your app.")
+            "Weather and toys can float over your open apps while clicks pass right through. Hold Ctrl+Alt anytime to catch, drag or toss toys, or to roll snow into a ball and throw it.")
     ];
 
     public static Window Create()

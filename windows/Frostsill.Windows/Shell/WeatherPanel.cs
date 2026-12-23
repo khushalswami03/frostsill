@@ -169,11 +169,19 @@ internal sealed class WeatherPanel : StackPanel
         }
         Children.Add(intensity);
 
-        var toolRow = Row(6);
+        var toolRow = Row(compact ? 4 : 7);
+        // Seven buttons in a narrow window would cut off their labels.
+        if (!compact) SizeChanged += (_, e) => toolRow.Columns = e.NewSize.Width < 600 ? 4 : 7;
         foreach (var tool in Enum.GetValues<SnowTool>())
         {
             var choice = Choice(tool.ToString(), () => { settings.Tool = tool; onChanged(); });
-            choice.ToolTip = tool == SnowTool.Glove ? "Sweep snow with the pointer" : "Sweep a wider path or drag to roll a snowball";
+            choice.ToolTip = tool switch
+            {
+                SnowTool.Glove => "Sweep snow with the pointer",
+                SnowTool.Shovel => "Sweep a wider path",
+                _ => "Press on the snow and drag to roll a ball, then let go while moving to throw it"
+            };
+            AutomationProperties.SetHelpText(choice, (string)choice.ToolTip);
             tools.Add(tool, choice);
             toolRow.Children.Add(choice);
         }

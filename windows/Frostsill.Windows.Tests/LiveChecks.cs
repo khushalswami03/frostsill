@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -56,7 +57,7 @@ internal static class LiveChecks
             {
                 try
                 {
-                    if (clock.Elapsed > TimeSpan.FromSeconds(21) ||
+                    if (clock.Elapsed > TimeSpan.FromSeconds(36) ||
                         clock.Elapsed - stepStart > TimeSpan.FromSeconds(4))
                         throw new TimeoutException("No matching desktop frame before the deadline.");
                     if (pending != null)
@@ -216,8 +217,86 @@ internal static class LiveChecks
         frames = 0;
         yield return new("Removing the last toy clears the weather canvas and input target",
             () => Rendered() && PlayLayer() is null && PeakAlpha(view, display) == 0);
+
+        if (!reducedMotion)
+        {
+            // Pretend to hold Ctrl+Alt over the taskbar snow, roll a ball along it and let go on the move.
+            var ground = host.GetBodies(screen).Where(b => b.Kind == BodyKind.Taskbar && b.Top > display.Height * 0.65)
+                .Select(b => b.Top).DefaultIfEmpty((float)display.Height).Min() - 3;
+            var hand = new Vector2((float)display.Width * 0.25f, ground);
+            var pace = 0f;
+            var button = false;
+            var held = true;
+            host.HandOverride = () =>
+            {
+                hand.X += pace;
+                if (pace > 0) hand.Y -= pace * 0.12f;
+                return new(screen.Left + (int)(hand.X * screen.Scale), screen.Top + (int)(hand.Y * screen.Scale), button, held, held);
+            };
+            options = options with { Effect = WeatherEffect.Snow, Tool = SnowTool.Glove, PlayOverApps = false, Wind = Vector2.Zero };
+            frames = 0;
+            yield return new("Holding Ctrl+Alt makes the snow under the pointer solid enough to grab",
+                () => frames >= 12 && PlayLayer() is { } w && CorrectStyles(w, false) && PeakAlpha(w, Sample(hand)) > 0 &&
+                    PeakAlpha(w, Sample(hand - new Vector2(0, 200))) == 0);
+            var press = PlayLayer()!.GetType().GetMethod("Press", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            if (press.Invoke(PlayLayer(), [new Point(hand.X, hand.Y)]) is not true)
+                throw new InvalidOperationException("The snow could not be picked up.");
+            button = true;
+            pace = 26f;
+            frames = 0;
+            yield return new("Rolling along the snow keeps hold of the ball", () => frames >= 16 && PlayLayer() is not null && toys.Count == 0);
+            button = held = false;
+            frames = 0;
+            var flew = false;
+            yield return new("Letting go on the move throws the snowball",
+                () =>
+                {
+                    toys.SnapshotScreen(screen, snapshots);
+                    return flew |= snapshots.Any(t => t.Kind == ToyKind.Snowball && t.InFlight);
+                });
+            yield return new("The thrown snowball bursts and nothing keeps catching clicks", () => toys.Count == 0 && PlayLayer() is null);
+
+            // The Snowball tool needs no keys. Press on the very top of deep snow, where the ball used to fail.
+            pace = 0;
+            hand = new Vector2((float)display.Width * 0.25f, ground - 60);
+            options = options with { Tool = SnowTool.Snowball };
+            frames = 0;
+            yield return new("The Snowball tool leaves the app above the snow alone", () => frames >= 6 && PlayLayer() is null);
+            var bank = Simulation(host, screen);
+            for (var i = 0; i < 400 && bank.DepthAt(null, hand.X) < 55; i++)
+                for (var x = 0f; x <= display.Width; x += 60) bank.AddGroundSnow(x, 120, 300);
+            var top = ground + 3 - bank.DepthAt(null, hand.X);
+            if (bank.DepthAt(null, hand.X) < 45) throw new InvalidOperationException($"The bank is only {bank.DepthAt(null, hand.X):F0} deep.");
+            hand.Y = top + 1;
+            frames = 0;
+            yield return new("The Snowball tool makes the top of deep snow catch a press without any keys",
+                () => frames >= 4 && PlayLayer() is { } w && PeakAlpha(w, Sample(hand)) > 0);
+            if (press.Invoke(PlayLayer(), [new Point(hand.X, hand.Y)]) is not true)
+                throw new InvalidOperationException("The deep snow could not be picked up.");
+            button = true;
+            pace = 22f;
+            frames = 0;
+            yield return new("A ball rolls out of deep snow", () => frames >= 16 && PlayLayer() is not null);
+            button = false;
+            flew = false;
+            yield return new("The ball from deep snow is thrown",
+                () =>
+                {
+                    toys.SnapshotScreen(screen, snapshots);
+                    return flew |= snapshots.Any(t => t.Kind == ToyKind.Snowball && t.InFlight);
+                });
+            host.HandOverride = null;
+        }
         host.Dispose();
         yield return new("Disposing the desktop host closes every test window", () => app.Windows.Count == 0);
+    }
+
+    private static SnowSimulation Simulation(DesktopHost host, DesktopScreen screen)
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var displays = (System.Collections.IDictionary)typeof(DesktopHost).GetField("_displays", any)!.GetValue(host)!;
+        var runtime = displays[screen.Id]!;
+        return (SnowSimulation)runtime.GetType().GetProperty("Simulation", any)!.GetValue(runtime)!;
     }
 
     // Repaint only the retained WPF drawing commands of our own overlay. Use a
