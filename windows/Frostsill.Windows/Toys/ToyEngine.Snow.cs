@@ -12,9 +12,9 @@ public sealed partial class ToyEngine
 {
     // Snowballs are easy to make, so the oldest ones melt before they fill the toy limit.
     internal const int MaxSnowballs = 12;
-    internal const float SnowmanFullScale = 1.4f;
+    internal const float SnowmanFullScale = PlacedToy.SnowmanMaxScale;
     private const float SnowballRadius = 17f;
-    private const float SnowmanGrowth = 0.14f;
+    private const float SnowmanGrowth = 0.18f;
 
     private readonly List<SnowBurst> _snowBursts = new(8);
     private bool _toysChanged;

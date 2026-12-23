@@ -170,10 +170,10 @@ internal static class SnowballChecks
         var man = All(engine).Single();
         Require(man.Kind == ToyKind.Snowman && man.Id == first && man.X == Get(engine, first).X, "Two snowballs must become one snowman");
         var sizes = new List<float> { man.Scale };
-        for (var i = 0; i < 12; i++)
+        for (var i = 0; i < 24; i++)
         {
             // From well above him, so the ball drops onto his head.
-            Drop(engine, 600, 480);
+            Drop(engine, 600, 380);
             Step(engine, 1.5f);
             sizes.Add(All(engine).Single().Scale);
         }
@@ -182,6 +182,12 @@ internal static class SnowballChecks
         Require(Bursts(engine).Count >= 1, "Snowballs must break on him once he is full size");
 
         man = All(engine).Single();
+        Require(man.ScaledHeight is > 250 and < 270 && man.HitBounds.Height > 240, $"Full size is {man.ScaledHeight} tall");
+        var saved = engine.GetPlacedToys().Single();
+        Require(saved.Clone() is var copy && copy.Normalize() && copy.Scale == man.Scale, "His full size must survive a restart");
+        copy.Kind = ToyKind.Dog;
+        Require(copy.Normalize() && copy.Scale == PlacedToy.MaxScale, "Other toys keep their own limit");
+        Require(ToyCatalog.ClosestScalePreset(man.Scale) == man.Scale, "No size preset describes a full-size snowman");
         engine.Click(Screen, new Vector2(man.X, man.Y - 30));
         Require(All(engine).Single().StyleVariant == (man.StyleVariant + 1) % PlacedToy.SnowmanVariantCount, "A click must change his outfit");
 

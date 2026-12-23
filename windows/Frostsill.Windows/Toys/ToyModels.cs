@@ -135,6 +135,8 @@ public sealed class PlacedToy
 {
     public const float MinScale = 0.5f;
     public const float MaxScale = 2.0f;
+    /// <summary>A snowman is built up from snowballs, so he can get taller than any other toy (about 260 DIP).</summary>
+    public const float SnowmanMaxScale = 2.85f;
     public const int SnowOwlVariantCount = 27;
     public const int SnowmanVariantCount = 4;
 
@@ -147,6 +149,8 @@ public sealed class PlacedToy
     public bool IsLit { get; set; } = true;
     public int StyleVariant { get; set; }
     public float Scale { get; set; } = 1f;
+
+    public static float MaxScaleFor(ToyKind kind) => kind == ToyKind.Snowman ? SnowmanMaxScale : MaxScale;
 
     public PlacedToy Clone() => new()
     {
@@ -172,7 +176,7 @@ public sealed class PlacedToy
         ScreenId = ScreenId.Trim();
         NormalizedX = Math.Clamp(NormalizedX, 0.0, 1.0);
         NormalizedY = Math.Clamp(NormalizedY, 0.0, 1.0);
-        Scale = Math.Clamp(Scale, MinScale, MaxScale);
+        Scale = Math.Clamp(Scale, MinScale, MaxScaleFor(Kind));
         if (AnchorBodyId is <= 0) AnchorBodyId = null;
         if (StyleVariant < 0 || StyleVariant > 1024) StyleVariant = 0;
         if (Kind == ToyKind.SnowOwl) StyleVariant %= SnowOwlVariantCount;
@@ -207,6 +211,8 @@ internal static class ToyCatalog
     internal static float ClosestScalePreset(float scale)
     {
         if (!float.IsFinite(scale)) return MediumScale;
+        // A snowman built up past every preset is none of them.
+        if (scale > PlacedToy.MaxScale) return scale;
         var dSmall = MathF.Abs(scale - SmallScale);
         var dMedium = MathF.Abs(scale - MediumScale);
         var dLarge = MathF.Abs(scale - LargeScale);

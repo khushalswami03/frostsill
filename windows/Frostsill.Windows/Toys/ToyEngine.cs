@@ -277,7 +277,6 @@ public sealed partial class ToyEngine
     public bool SetScale(Guid id, float scale)
     {
         if (id == Guid.Empty || !float.IsFinite(scale)) return false;
-        var clamped = Math.Clamp(scale, PlacedToy.MinScale, PlacedToy.MaxScale);
         PlacedToy[]? snapshot = null;
         long saveSequence = 0;
         var changed = false;
@@ -286,6 +285,7 @@ public sealed partial class ToyEngine
             var index = FindPlacedIndexLocked(id);
             if (index < 0 || !_runtime.TryGetValue(id, out var rt)) return false;
             var placed = _placed[index];
+            var clamped = Math.Clamp(scale, PlacedToy.MinScale, PlacedToy.MaxScaleFor(placed.Kind));
             if (MathF.Abs(placed.Scale - clamped) < 0.0001f && MathF.Abs(rt.Scale - clamped) < 0.0001f)
                 return true;
 

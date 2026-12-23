@@ -28,6 +28,6 @@ The app icon, the installer picture, and the Frozen River and Sunrise Hills wall
 
 ## Open-source parts
 
-Frostsill is based in part on [Snowy](https://github.com/soloiaros/snowy-mac), used under the MIT license. The parts that come from it include much of the snow physics and desktop overlay, the scene editor, the installer scripts, and the pixel-art decorations and their presets. Its copyright notice and license text are in [LICENSE](LICENSE) and must stay in every copy.
+Frostsill is based in part on [Snowy](https://github.com/soloiaros/snowy-mac), used under the MIT license. The parts that come from it include much of the snow physics and desktop overlay, the scene editor, the installer scripts, and the pixel-art decorations and their presets. Those parts are copyright (c) 2026 Yaroslav Solovev. That notice and the license text are in [LICENSE](LICENSE) and must stay in every copy.
 
 Frostsill is a separate project. It is not affiliated with or endorsed by Snowy or any other desktop snow app.

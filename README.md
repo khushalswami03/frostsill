@@ -4,7 +4,19 @@ Created by **KKS**.
 
 Interactive winter weather for the Windows 11 desktop. Snow settles on your windows and taskbar, toys live on your screen, and the whole thing can be paused from the tray.
 
-> This is an early preview. There is no download yet, so you need to build it yourself.
+![Frostsill on a sample desktop: snow on a window and the taskbar, with a dog, cat, snowman, penguin and other toys](docs/desktop.png)
+
+> This is an early preview, free and open source.
+
+## Download
+
+You need a 64-bit PC with Windows 11.
+
+1. Open the [Releases page](https://github.com/khushalswami03/frostsill/releases).
+2. Under **Assets**, download `Frostsill-Setup-x64.exe`. If your PC has an Arm processor, choose `Frostsill-Setup-arm64.exe`.
+3. Run it, then look for the snowflake near the clock.
+
+The setup files aren't signed yet, so Windows may say the publisher is unknown. Only continue if you downloaded the file from this repository.
 
 ## What it does
 
@@ -17,7 +29,19 @@ Interactive winter weather for the Windows 11 desktop. Snow settles on your wind
 - **Scenes:** pixel-art decorations and strings of lights that you arrange yourself
 - **Moods:** save your favorite weather, wind and sound settings together
 
+![Toys such as a seal, walrus, puffin, balloon and paper crane](docs/toys.png)
+
+The ten scenes the app draws:
+
+![Ten winter wallpapers, including a frozen waterfall, a lighthouse, a night train and a windmill](docs/wallpapers.png)
+
+The controls:
+
+![The Weather page, with ten kinds of weather, three strengths and desktop tools](docs/controls.png)
+
 Click the snowflake near the clock to open the controls. If you can't see it, look under the up arrow in the system tray.
+
+The desktop pictures were drawn by the app itself on a sample desktop.
 
 ## Build and run
 
